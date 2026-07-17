@@ -1,0 +1,15 @@
+{
+  "serverName": "",
+  "serverIp": "",
+  "shareName": "PaperRoute",
+  "shareUser": "paperroute",
+  "sharePassword": "",
+  "stagingPath": "C:\\PaperRoute",
+  "reconcileEveryHours": 10,
+  "publishEveryMinutes": 30,
+  "retiredServers": [],
+  "defaultPrinter": {
+    "preferPattern": "",
+    "avoidPattern": "Microsoft Print to PDF|XPS|OneNote|Fax"
+  }
+}

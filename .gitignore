@@ -1,0 +1,11 @@
+# Your real config carries the share password. Keep it out of git.
+defaults.json
+
+# Publisher output carries real hostnames and queue names if it ever lands
+# in the checkout by accident.
+queues.json
+*.json.tmp
+JOIN-COMMAND.txt
+
+*.log
+local/
