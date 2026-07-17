@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.3 (2026-07-17)
+
+- **Fix: the standalone EXE now works from any folder.** It used to look for
+  the `server\` scripts beside itself and fail with "Deploy-Workstations.ps1
+  not found" when run on its own (from Downloads, say). The console is now
+  self-contained: the build embeds every server and client script into the
+  EXE, and it extracts them to a per-user folder on launch. Nothing needs to
+  sit beside the EXE anymore.
+- `Install to this PC` copies just the self-contained EXE and its Start Menu
+  shortcut, since it no longer needs the loose scripts.
+
 ## 1.1.2 (2026-07-17)
 
 - The console now has a proper app icon (a printer mark), replacing the

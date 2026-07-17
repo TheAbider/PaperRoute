@@ -22,15 +22,21 @@ Runs on Windows PowerShell 5.1 (the shipped EXE) and PowerShell 7+.
 param()
 
 $ErrorActionPreference = 'Stop'
-$script:PRVersion = '1.1.2'
+$script:PRVersion = '1.1.3'
 
 # ---------------------------------------------------------- locate ourselves --
-# Works both as a loose .ps1 (gui\ folder, scripts in ..\server) and as the
-# compiled EXE (sits at the release root with server\ and client\ beside it).
+# The build embeds every server\ and client\ script into $PREmbedded (relative
+# path -> base64). When that is populated (the compiled EXE), the console is
+# fully self-contained: it extracts the scripts to a per-user working folder on
+# launch and runs from there, so it works from any location with nothing beside
+# it. Run loosely as a .ps1 (dev), $PREmbedded is empty and it uses the repo.
+
+# PR_EMBED_BEGIN (build injects the payload here; do not edit by hand)
+$script:PREmbedded = @{}
+# PR_EMBED_END
+
 function Get-PRRoot {
-    # As a loose .ps1 (including in the ISE), $PSScriptRoot is the gui\ folder
-    # and the repo root is its parent. As the compiled EXE, $PSScriptRoot is
-    # empty and the EXE sits at the release root beside server\ and client\.
+    # Loose .ps1 (including ISE): $PSScriptRoot is gui\, repo root is its parent.
     if ($PSScriptRoot) { return (Split-Path -Parent $PSScriptRoot) }
     $selfExe = $null
     try { $selfExe = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName } catch { }
@@ -38,13 +44,46 @@ function Get-PRRoot {
     if ($MyInvocation.MyCommand.Path) { return (Split-Path -Parent $MyInvocation.MyCommand.Path) }
     return (Get-Location).Path
 }
-$script:PRRoot = Get-PRRoot
+
+function Expand-PREmbedded {
+    # Write the embedded scripts to $Dest, mirroring their relative paths.
+    param([string]$Dest)
+    New-Item $Dest -ItemType Directory -Force | Out-Null
+    foreach ($rel in $script:PREmbedded.Keys) {
+        $target = Join-Path $Dest $rel
+        $dir = Split-Path -Parent $target
+        if ($dir -and -not (Test-Path $dir)) { New-Item $dir -ItemType Directory -Force | Out-Null }
+        [System.IO.File]::WriteAllBytes($target, [Convert]::FromBase64String($script:PREmbedded[$rel]))
+    }
+}
+
+if ($script:PREmbedded.Count -gt 0) {
+    # Self-contained EXE: extract to a writable per-user folder and run there.
+    $script:PRRoot = Join-Path $env:LOCALAPPDATA 'PaperRoute'
+    try { Expand-PREmbedded $script:PRRoot } catch { }
+} else {
+    $script:PRRoot = Get-PRRoot
+}
 $script:PRServerDir = Join-Path $script:PRRoot 'server'
 $script:PRConfigName = 'paperroute.config.json'
 $script:PRConfigPath = Join-Path $script:PRRoot $script:PRConfigName
 $script:PRLegacyConfigPath = Join-Path $script:PRRoot 'defaults.json'
 $script:PRExamplePath = Join-Path $script:PRRoot 'paperroute.config.example.json'
 $script:PRDeployScript = Join-Path $script:PRServerDir 'Deploy-Workstations.ps1'
+
+# Self-test hook: resolve/extract, report, and exit without showing the window.
+if ($env:PR_SELFTEST) {
+    $r = @()
+    $r += "PREmbedded count = $($script:PREmbedded.Count)"
+    $r += "PRRoot           = $script:PRRoot"
+    $r += "PRServerDir      = $script:PRServerDir"
+    $r += "Deploy exists    = $(Test-Path $script:PRDeployScript)"
+    $r += "Install exists   = $(Test-Path (Join-Path $script:PRServerDir 'Install-PaperRouteServer.ps1'))"
+    $r += "client\setup     = $(Test-Path (Join-Path $script:PRRoot 'client\setup.ps1'))"
+    $r += "example config   = $(Test-Path $script:PRExamplePath)"
+    Set-Content -Path (Join-Path $env:TEMP 'pr-selftest.txt') -Value $r -Encoding ASCII
+    return
+}
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
@@ -238,22 +277,19 @@ Remove-Item (Split-Path -Parent `$Src) -Recurse -Force -ErrorAction SilentlyCont
 
 function Install-PRToPC {
     <#
-    Copies this app to a stable per-user location and, in EXE mode, drops a
-    Start Menu shortcut so it launches normally and future updates land here.
-    Returns @{ Path; ShortcutCreated } or throws.
+    Puts the app in a stable per-user location with a Start Menu shortcut.
+    The compiled EXE is self-contained, so this just copies the single EXE and
+    makes a shortcut. Returns @{ Path; ShortcutCreated } or throws.
     #>
     $target = Join-Path $env:LOCALAPPDATA 'Programs\PaperRoute'
     New-Item $target -ItemType Directory -Force | Out-Null
-    # Never copy a real config over an existing one at the destination.
-    $keepConfig = @()
-    if (Test-Path (Join-Path $target $script:PRConfigName)) { $keepConfig += $script:PRConfigName }
-    if (Test-Path (Join-Path $target 'defaults.json')) { $keepConfig += 'defaults.json' }
-    & robocopy.exe $script:PRRoot $target /E /XD builds .git /XF @($keepConfig) /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-    # robocopy exit codes 0-7 are success; 8+ are failures.
-    if ($LASTEXITCODE -ge 8) { throw "robocopy failed copying to $target (exit $LASTEXITCODE)." }
-    $shortcutCreated = $false
     $selfExe = Get-PRSelfExe
-    $launch = if ($selfExe) { Join-Path $target (Split-Path -Leaf $selfExe) } else { $null }
+    $shortcutCreated = $false
+    $launch = $null
+    if ($selfExe) {
+        Copy-Item $selfExe (Join-Path $target 'PaperRouteConsole.exe') -Force
+        $launch = Join-Path $target 'PaperRouteConsole.exe'
+    }
     if ($launch -and (Test-Path $launch)) {
         $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
         $lnk = Join-Path $startMenu 'PaperRoute Console.lnk'

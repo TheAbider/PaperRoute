@@ -26,7 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.1.2'
+$paperRouteVersion = '1.1.3'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
 function Get-ConfigValue {

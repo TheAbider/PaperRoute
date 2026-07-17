@@ -10,10 +10,12 @@ and vice versa. Nothing the console does is hidden from the `.ps1` files.
 
 The console ships two ways:
 
-- **PaperRouteConsole.exe**: a single self-elevating app, attached to every
-  [GitHub release](https://github.com/TheAbider/PaperRoute/releases). Unzip the
-  `PaperRoute-<version>.zip` and run the EXE. It keeps `server\` and `client\`
-  next to itself, so keep the folder together.
+- **PaperRouteConsole.exe**: a single, self-contained, self-elevating app,
+  attached to every
+  [GitHub release](https://github.com/TheAbider/PaperRoute/releases). Download
+  just the EXE and run it from anywhere; it carries every script inside it and
+  extracts what it needs to a per-user folder on launch. (The
+  `PaperRoute-<version>.zip` also has the loose scripts, if you want them.)
 - **gui\PaperRouteConsole.ps1**: the same thing as source, if you cloned the
   repo. Run it from an elevated PowerShell:
 

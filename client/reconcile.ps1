@@ -12,7 +12,7 @@ Log: %LOCALAPPDATA%\PaperRoute\last.log
 #>
 #Requires -Version 5.1
 
-$paperRouteVersion = '1.1.2'
+$paperRouteVersion = '1.1.3'
 $cfgPath = 'C:\ProgramData\PaperRoute\config.json'
 if (-not (Test-Path $cfgPath)) { return }
 $cfg = Get-Content $cfgPath -Raw | ConvertFrom-Json

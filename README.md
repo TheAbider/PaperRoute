@@ -77,9 +77,9 @@ Two ways to set up the server. Both leave you in the same place.
 ### With the console
 
 1. Install your printers and share each queue.
-2. Grab `PaperRoute-<version>.zip` from
-   [Releases](https://github.com/TheAbider/PaperRoute/releases), unzip it, run
-   **PaperRouteConsole.exe**.
+2. Download **PaperRouteConsole.exe** from
+   [Releases](https://github.com/TheAbider/PaperRoute/releases) and run it. It
+   is self-contained, so it runs from anywhere with nothing beside it.
 3. Open **Settings**, fill in what you want (all optional), **Save**.
 4. Open **Setup**, click **Preview (dry run)** to see the plan, then
    **Install / repair**.
