@@ -10,6 +10,13 @@
         'PSAvoidUsingUsernameAndPasswordParams',
         'PSAvoidUsingWriteHost',
         'PSUseShouldProcessForStateChangingFunctions',
-        'PSUseSingularNouns'
+        'PSUseSingularNouns',
+        # The GUI and deploy code probe a lot of state best-effort; a bare
+        # catch that intentionally ignores a failed probe is the design.
+        'PSAvoidUsingEmptyCatchBlock',
+        # False-positive-prone against Invoke-Command blocks that correctly
+        # take their inputs via param()/-ArgumentList. Runspace bodies here
+        # receive state via SessionStateProxy.SetVariable, not $using:.
+        'PSUseUsingScopeModifierInNewRunspaces'
     )
 }

@@ -93,6 +93,54 @@ and worth stating plainly:
   them. Anything that can reach TCP 445 on the server can read the share
   with the password, and printing requires that reachability anyway.
 
+## Fleet deployment (`Deploy-Workstations.ps1` and the console Deploy tab)
+
+The fleet deployer is authenticated, agentless remote execution: you supply a
+local admin credential valid on the targets, and PaperRoute runs the client
+join on each machine over WinRM or WMI/DCOM. It is the same category of tool as
+PDQ Deploy, PsExec, or a login script. What that means for security:
+
+- **It only reaches machines your credential already administers.** It exploits
+  nothing. Remote WinRM/WMI with an admin credential is a documented Windows
+  capability; PaperRoute drives it, it does not bypass anything. Deploy only to
+  machines you are authorized to manage.
+- **Credentials are passed as a `PSCredential`, never on a command line.** The
+  WinRM path uses `Invoke-Command -Credential`; the WMI path uses a
+  `New-CimSession -Credential` DCOM session. The console runs this in a
+  background runspace and hands the credential in as an object, so the admin
+  password is not exposed in any process's command line.
+- **The share password rides along in the join command.** That is the
+  low-value credential discussed above, not the admin credential. On the WMI
+  path the join is passed base64-encoded (obfuscation, not encryption); the
+  DCOM channel itself is packet-privacy encrypted. Treat the share password
+  accordingly, as the rest of this document already says.
+- **WinRM TrustedHosts is touched surgically.** Workgroup WinRM requires the
+  target in the client's TrustedHosts. PaperRoute appends the single target for
+  the duration of the call and removes it afterward; it never sets `*`.
+- **Nothing meaningful persists beyond the documented client.** A deployed
+  machine ends up with what a manual join produces: the Point and Print policy,
+  the reconcile task, and the files under `C:\ProgramData\PaperRoute`, all
+  removed by `client\uninstall.ps1`. One caveat on the WMI fallback path: it
+  writes the join's output to `C:\Windows\Temp\PaperRouteDeploy.result` and
+  reads it back over the admin share; if that read-back cannot run (C$
+  unreachable), that one-line status file (no secrets) is left behind in the
+  machine's temp folder.
+
+## Self-update (the console)
+
+The console checks GitHub's releases API on launch and can download and apply an
+update. The trust boundary:
+
+- The only update source is `https://api.github.com/repos/TheAbider/PaperRoute`
+  and the release assets it points to. There is no third-party update server.
+- The download is served over TLS from GitHub. The current build does not
+  verify a separate signature on the downloaded zip, so the integrity guarantee
+  is TLS plus GitHub's control of the release assets. If you require more, build
+  the EXE yourself from source (`gui\Build-Console.ps1`) and skip the updater.
+- The updater preserves your `paperroute.config.json` and never purges files it
+  did not ship. It runs as your user; it does not add any scheduled task or
+  service, and it only relaunches after a successful copy.
+
 ## What PaperRoute does not do
 
 - It does not open any inbound port on clients.

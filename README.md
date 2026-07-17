@@ -20,10 +20,18 @@ replaced.
 
 PaperRoute replaces the walk. It grew out of a real deployment where the
 print server could not join a domain, then got generalized so the whole
-thing is config-driven.
+thing is config-driven. You can run it entirely from scripts, or from a
+graphical console.
+
+![PaperRoute Console](docs/images/console-dashboard.png)
 
 ## What you get
 
+- A **console app** (`PaperRouteConsole.exe`, a single self-elevating EXE)
+  that does all of the below from a UI: server status at a glance, install
+  and repair, queue sharing, driver export, settings, and a fleet
+  deployment tab. It drives the same scripts, so nothing is hidden. See
+  [docs/CONSOLE.md](docs/CONSOLE.md).
 - A **server installer** that automates the entire host setup: a package
   share, a low-privilege read-only account for clients to fetch from, NTFS
   and share permissions, firewall rules (never on Public profiles), a
@@ -38,6 +46,10 @@ thing is config-driven.
   duplicates, purges connections to retired servers, and optionally enforces
   a default printer rule. If the server is unreachable or reports zero
   queues, it changes no printer connections.
+- A **fleet deployer** that pushes the client join to every workstation you
+  administer, over WinRM or WMI, using a local admin credential you supply.
+  Discover a subnet, watch each host go green. See
+  [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - A **driver exporter** for the awkward drivers (unsigned, custom raster,
   ancient Type 3 with no INF package) that normal Point and Print refuses to
   deliver.
@@ -45,7 +57,8 @@ thing is config-driven.
 
 Everything is Windows PowerShell 5.1 compatible, so stock Windows 10 and 11
 machines run it with nothing preinstalled. Client output is a single status
-line per run, so RMM job logs stay readable.
+line per run, so RMM job logs stay readable. The console auto-updates itself
+from GitHub releases.
 
 ## Requirements
 
@@ -59,6 +72,21 @@ No domain, no cloud dependency, no agents beyond two scheduled tasks.
 
 ## Quick start
 
+Two ways to set up the server. Both leave you in the same place.
+
+### With the console
+
+1. Install your printers and share each queue.
+2. Grab `PaperRoute-<version>.zip` from
+   [Releases](https://github.com/TheAbider/PaperRoute/releases), unzip it, run
+   **PaperRouteConsole.exe**.
+3. Open **Settings**, fill in what you want (all optional), **Save**.
+4. Open **Setup**, click **Preview (dry run)** to see the plan, then
+   **Install / repair**.
+5. Open **Deploy to workstations** to push it to your fleet.
+
+### With scripts
+
 On the machine that will be the print server:
 
 1. Install the printers and share each queue (Printer properties, Sharing
@@ -67,8 +95,8 @@ On the machine that will be the print server:
 3. Create your config:
 
    ```powershell
-   Copy-Item .\defaults.example.json .\defaults.json
-   notepad .\defaults.json    # every field is optional; blank = sensible default
+   Copy-Item .\paperroute.config.example.json .\paperroute.config.json
+   notepad .\paperroute.config.json    # every field is optional; blank = sensible default
    ```
 
 4. From an elevated PowerShell prompt:
@@ -82,9 +110,22 @@ On the machine that will be the print server:
 
 The installer prints a one-line join command (also saved to
 `JOIN-COMMAND.txt` in the share). Paste it into an elevated PowerShell
-prompt on each workstation, or push it as a SYSTEM job from your RMM. That
-is the entire client rollout. Printers appear for every user of the machine
-at next logon and stay in sync from then on.
+prompt on each workstation, push it as a SYSTEM job from your RMM, or use the
+[fleet deployer](docs/DEPLOYMENT.md) to reach them all at once. That is the
+entire client rollout. Printers appear for every user of the machine at next
+logon and stay in sync from then on.
+
+### Deploy to every workstation
+
+Once the server is up, push the client to your whole network from the server:
+
+```powershell
+$cred = Get-Credential                                    # local admin on the PCs
+.\server\Deploy-Workstations.ps1 -Subnet 10.0.0.0/24 -Credential $cred
+```
+
+or do the same thing from the console's **Deploy** tab. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for RMM snippets and the full picture.
 
 ## How it works
 
@@ -133,7 +174,8 @@ Two design points worth knowing:
 
 ## Configuration
 
-All of `defaults.json`. Every field may be omitted or left blank.
+All of `paperroute.config.json`. Every field may be omitted or left blank. (A
+config named `defaults.json` from an earlier version is still read if present.)
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -149,7 +191,7 @@ All of `defaults.json`. Every field may be omitted or left blank.
 | `defaultPrinter.preferPattern` | empty (off) | Regex; first matching printer becomes default when the rule fires |
 | `defaultPrinter.avoidPattern` | PDF/XPS/OneNote/Fax | Regex; a default matching this triggers the rule |
 
-Changing config later: edit `defaults.json` and rerun the installer (it
+Changing config later: edit `paperroute.config.json` and rerun the installer (it
 updates everything in place). Queue changes reach clients on their own
 through the published manifest; every other client-visible field
 (`serverName`, `serverIp`, `shareName`, `shareUser`, `sharePassword`,
@@ -206,6 +248,7 @@ the default to the last printer used and can fight any policy. See
 
 | Task | How |
 | --- | --- |
+| Check the server is healthy | `.\server\Test-PaperRoute.ps1` (or the console's Health tab) |
 | Add or rename a shared printer | Share it on the server; publish task picks it up, clients follow on their next sync |
 | Force a client to sync now | `Start-ScheduledTask -TaskName 'PaperRoute Reconcile'` |
 | Check what a client did | `%LOCALAPPDATA%\PaperRoute\last.log` (per user) |
@@ -232,6 +275,9 @@ reuse that password anywhere).
 
 ## More docs
 
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): the "just tell me what to type"
+  rollout guide, RMM snippets, and the fleet deployer.
+- [docs/CONSOLE.md](docs/CONSOLE.md): the graphical console, tab by tab.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): every file, every task, and
   why the design is the way it is.
 - [docs/SECURITY.md](docs/SECURITY.md): threat model and hardening notes.

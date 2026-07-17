@@ -1,4 +1,5 @@
 # Your real config carries the share password. Keep it out of git.
+paperroute.config.json
 defaults.json
 
 # Publisher output carries real hostnames and queue names if it ever lands
@@ -6,6 +7,9 @@ defaults.json
 queues.json
 *.json.tmp
 JOIN-COMMAND.txt
+
+# Compiled EXE is a release artifact, attached to the GitHub release, not committed.
+builds/
 
 *.log
 local/

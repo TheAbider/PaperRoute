@@ -14,14 +14,16 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $StagingPath) {
     # Two homes: the repo checkout (server\Publish-Queues.ps1), where the
-    # target comes from defaults.json, and the staged copy at the share
-    # root, where the target is the script's own folder.
+    # target comes from the config, and the staged copy at the share root,
+    # where the target is the script's own folder.
     $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
     if ((Split-Path -Leaf $scriptDir) -eq 'server') {
         $StagingPath = 'C:\PaperRoute'
-        $repoDefaults = Join-Path (Split-Path -Parent $scriptDir) 'defaults.json'
-        if (Test-Path $repoDefaults) {
-            $repoCfg = Get-Content $repoDefaults -Raw | ConvertFrom-Json
+        $repoRootDir = Split-Path -Parent $scriptDir
+        $repoConfig = Join-Path $repoRootDir 'paperroute.config.json'
+        if (-not (Test-Path $repoConfig)) { $repoConfig = Join-Path $repoRootDir 'defaults.json' }
+        if (Test-Path $repoConfig) {
+            $repoCfg = Get-Content $repoConfig -Raw | ConvertFrom-Json
             $prop = $repoCfg.PSObject.Properties['stagingPath']
             if ($null -ne $prop -and "$($prop.Value)" -ne '') { $StagingPath = [string]$prop.Value }
         }

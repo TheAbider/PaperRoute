@@ -7,21 +7,37 @@
 | `server/Install-PaperRouteServer.ps1` | server, elevated | The whole server setup, idempotent, has `-DryRun` |
 | `server/Publish-Queues.ps1` | server, task | Writes `queues.json` (shared queue list) into the share |
 | `server/Export-DriverPackage.ps1` | server, elevated | Packages a driver for client-side pre-install |
+| `server/Deploy-Workstations.ps1` | server/admin box, elevated | Authenticated fleet push of the client join; dot-sourceable |
+| `server/Test-PaperRoute.ps1` | server | Read-only health check ("doctor"); dot-sourceable, `-Html` report |
 | `server/Uninstall-PaperRouteServer.ps1` | server, elevated | Removes share, task, optionally account and files |
 | `client/setup.ps1` | client, elevated, once | Policy trust, driver packages, reconcile task |
 | `client/reconcile.ps1` | client, per user, recurring | The sync engine |
 | `client/uninstall.ps1` | client, elevated | Removes everything setup added |
-| `defaults.example.json` | n/a | Config schema; copy to `defaults.json` (gitignored) |
+| `gui/PaperRouteConsole.ps1` | server, elevated | The WPF console; drives the scripts above |
+| `gui/Build-Console.ps1` | dev | ps2exe build + release zip packaging |
+| `tests/PaperRoute.Tests.ps1` | CI/dev | Pester unit tests for the pure functions |
+| `paperroute.config.example.json` | n/a | Config schema; copy to `paperroute.config.json` (gitignored) |
 
 The three `client/` scripts never run from the repo: the installer stages
 them into the share, and the join command copies them from there to a temp
 folder on each workstation.
 
+**Console over scripts.** `gui/PaperRouteConsole.ps1` gathers read-only status
+in process (fast `Get-*` probes) but shells the heavy actions out to the
+`server/*.ps1` scripts and streams their output: install, publish, driver
+export, health check, and uninstall all run through the vetted scripts. Three
+things run in process rather than through a script: fleet deployment (by
+dot-sourcing `Deploy-Workstations.ps1` in a background runspace so it can pass a
+`PSCredential` object without putting a password on a command line), printer
+share/unshare (a single `Set-Printer` call, the same one-liner the README
+documents), and saving settings (an atomic write of the config file). The
+result: one implementation per heavy action, whether you click or type.
+
 ## Data flow
 
 ```mermaid
 flowchart TD
-    DJ[defaults.json] --> INST[Install-PaperRouteServer.ps1]
+    DJ[paperroute.config.json] --> INST[Install-PaperRouteServer.ps1]
     INST -->|creates| ACC[local account, read-only]
     INST -->|creates| SH[(package share)]
     INST -->|stages| PAY[client payload + config.json]

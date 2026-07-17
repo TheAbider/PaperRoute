@@ -30,7 +30,11 @@ function Write-Step {
 $shareName = 'PaperRoute'
 $shareUser = 'paperroute'
 $stagingPath = 'C:\PaperRoute'
-if (-not $ConfigPath) { $ConfigPath = Join-Path $repoRoot 'defaults.json' }
+if (-not $ConfigPath) {
+    $primaryConfig = Join-Path $repoRoot 'paperroute.config.json'
+    $legacyConfig = Join-Path $repoRoot 'defaults.json'
+    if (Test-Path $primaryConfig) { $ConfigPath = $primaryConfig } else { $ConfigPath = $legacyConfig }
+}
 if (Test-Path $ConfigPath) {
     $cfg = Get-Content $ConfigPath -Raw | ConvertFrom-Json
     foreach ($pair in @(@('shareName', [ref]$shareName), @('shareUser', [ref]$shareUser), @('stagingPath', [ref]$stagingPath))) {

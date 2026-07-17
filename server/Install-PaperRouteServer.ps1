@@ -26,7 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.0.0'
+$paperRouteVersion = '1.1.0'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
 function Get-ConfigValue {
@@ -61,9 +61,15 @@ function Write-Step {
 }
 
 # ---------------------------------------------------------------- config ---
-if (-not $ConfigPath) { $ConfigPath = Join-Path $repoRoot 'defaults.json' }
+if (-not $ConfigPath) {
+    $primaryConfig = Join-Path $repoRoot 'paperroute.config.json'
+    $legacyConfig = Join-Path $repoRoot 'defaults.json'
+    if (Test-Path $primaryConfig) { $ConfigPath = $primaryConfig }
+    elseif (Test-Path $legacyConfig) { $ConfigPath = $legacyConfig }
+    else { $ConfigPath = $primaryConfig }
+}
 if (-not (Test-Path $ConfigPath)) {
-    throw "No config at $ConfigPath. Copy defaults.example.json to defaults.json, edit it, then run again."
+    throw "No config at $ConfigPath. Copy paperroute.config.example.json to paperroute.config.json, edit it, then run again."
 }
 $cfg = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 

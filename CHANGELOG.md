@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (2026-07-16)
+
+- **PaperRoute Console**: a WPF GUI (`gui/PaperRouteConsole.ps1`, compiled to a
+  single self-elevating `PaperRouteConsole.exe`) covering server status,
+  install/repair with a dry-run preview, queue sharing, driver export,
+  settings editing, and fleet deployment. Read-only status is gathered in
+  process; state changes run through the same vetted server scripts.
+- **Fleet deployment** (`server/Deploy-Workstations.ps1`): authenticated,
+  agentless push of the client join to workstations you administer, over WinRM
+  with a WMI/DCOM fallback. Subnet discovery, per-host status, `-WhatIf` and
+  `-DiscoverOnly`. Dot-sourceable so the console and CLI share one
+  implementation.
+- **Health check** (`server/Test-PaperRoute.ps1`): a read-only doctor for the
+  server with a `-Html` report and exit-code mode, surfaced in the console's
+  Health tab.
+- **Auto-update**: the console checks GitHub releases on launch and can
+  download and swap itself in place, preserving your config. Plus an
+  "install to this PC" option that adds a Start Menu shortcut.
+- Config file renamed to `paperroute.config.json` (namespaced to avoid
+  collisions); a legacy `defaults.json` is still read if present.
+- **Build tooling** (`gui/Build-Console.ps1`): ps2exe wrapper that produces the
+  EXE and a release zip package.
+- Deployment and console guides (`docs/DEPLOYMENT.md`, `docs/CONSOLE.md`).
+
 ## 1.0.0 (2026-07-16)
 
 Initial release.

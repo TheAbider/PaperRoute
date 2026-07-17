@@ -1,0 +1,1351 @@
+﻿<#
+PaperRoute Console - a graphical front end for the PaperRoute workgroup print
+server tool. It drives the same audited scripts the command line uses:
+
+  - Dashboard : live status of the server, share, account, firewall, task
+  - Health    : read-only doctor with an optional HTML report
+  - Setup     : install / repair / rotate password / uninstall (with a preview)
+  - Queues    : share or unshare printers, republish the manifest
+  - Deploy    : push the client join to workstations you administer
+  - Drivers   : export driver packages Point and Print cannot deliver
+  - Settings  : edit paperroute.config.json in place
+  - About     : version and links
+
+Read-only status is gathered in process; anything that changes the machine is
+run through the vetted server\*.ps1 scripts so there is one implementation to
+trust. Run elevated (the compiled EXE requests elevation automatically).
+
+Runs on Windows PowerShell 5.1 (the shipped EXE) and PowerShell 7+.
+#>
+#Requires -Version 5.1
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$script:PRVersion = '1.1.0'
+
+# ---------------------------------------------------------- locate ourselves --
+# Works both as a loose .ps1 (gui\ folder, scripts in ..\server) and as the
+# compiled EXE (sits at the release root with server\ and client\ beside it).
+function Get-PRRoot {
+    # As a loose .ps1 (including in the ISE), $PSScriptRoot is the gui\ folder
+    # and the repo root is its parent. As the compiled EXE, $PSScriptRoot is
+    # empty and the EXE sits at the release root beside server\ and client\.
+    if ($PSScriptRoot) { return (Split-Path -Parent $PSScriptRoot) }
+    $selfExe = $null
+    try { $selfExe = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName } catch { }
+    if ($selfExe -and $selfExe -match '(?i)\\PaperRouteConsole\.exe$') { return (Split-Path -Parent $selfExe) }
+    if ($MyInvocation.MyCommand.Path) { return (Split-Path -Parent $MyInvocation.MyCommand.Path) }
+    return (Get-Location).Path
+}
+$script:PRRoot = Get-PRRoot
+$script:PRServerDir = Join-Path $script:PRRoot 'server'
+$script:PRConfigName = 'paperroute.config.json'
+$script:PRConfigPath = Join-Path $script:PRRoot $script:PRConfigName
+$script:PRLegacyConfigPath = Join-Path $script:PRRoot 'defaults.json'
+$script:PRExamplePath = Join-Path $script:PRRoot 'paperroute.config.example.json'
+$script:PRDeployScript = Join-Path $script:PRServerDir 'Deploy-Workstations.ps1'
+
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.Windows.Forms
+
+# ------------------------------------------------------------------ config ----
+function Get-PRConfigValue {
+    param($Object, [string]$Name, $Fallback)
+    if ($null -ne $Object) {
+        $prop = $Object.PSObject.Properties[$Name]
+        if ($null -ne $prop -and $null -ne $prop.Value -and "$($prop.Value)" -ne '') { return $prop.Value }
+    }
+    return $Fallback
+}
+
+function Read-PRConfig {
+    # Prefer paperroute.config.json, then a legacy defaults.json (from an older
+    # install), then the example so a first run has something to show/edit.
+    $path = $null
+    foreach ($candidate in @($script:PRConfigPath, $script:PRLegacyConfigPath, $script:PRExamplePath)) {
+        if (Test-Path $candidate) { $path = $candidate; break }
+    }
+    if ($path) {
+        try { return Get-Content $path -Raw | ConvertFrom-Json } catch { return $null }
+    }
+    return $null
+}
+
+function New-PRSharePassword {
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%^*-_=+.~'
+    $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+    $buf = New-Object byte[] 1
+    $sb = New-Object System.Text.StringBuilder
+    $limit = 256 - (256 % $chars.Length)
+    while ($sb.Length -lt 24) {
+        $rng.GetBytes($buf)
+        if ($buf[0] -lt $limit) { [void]$sb.Append($chars[$buf[0] % $chars.Length]) }
+    }
+    $rng.Dispose()
+    return $sb.ToString()
+}
+
+function Save-PRConfig {
+    <#
+    Atomic write-then-replace of paperroute.config.json from the Settings fields.
+    Returns $null on success or an error string.
+    #>
+    param([hashtable]$Values)
+    try {
+        $retired = @()
+        if ($Values.retiredServers) {
+            $retired = @($Values.retiredServers -split '[,;\r\n]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        }
+        # TryParse zeroes its out-param on failure, so only accept it on
+        # success and with a sane floor; otherwise keep the default.
+        $hours = 10; $ph = 0; if ([int]::TryParse([string]$Values.reconcileEveryHours, [ref]$ph) -and $ph -ge 1) { $hours = $ph }
+        $mins = 30;  $pm = 0; if ([int]::TryParse([string]$Values.publishEveryMinutes, [ref]$pm) -and $pm -ge 1) { $mins = $pm }
+        $obj = [ordered]@{
+            serverName          = [string]$Values.serverName
+            serverIp            = [string]$Values.serverIp
+            shareName           = [string]$Values.shareName
+            shareUser           = [string]$Values.shareUser
+            sharePassword       = [string]$Values.sharePassword
+            stagingPath         = [string]$Values.stagingPath
+            reconcileEveryHours = $hours
+            publishEveryMinutes = $mins
+            retiredServers      = $retired
+            defaultPrinter      = [ordered]@{
+                preferPattern = [string]$Values.preferPattern
+                avoidPattern  = [string]$Values.avoidPattern
+            }
+        }
+        $json = ($obj | ConvertTo-Json -Depth 5)
+        $tmp = "$($script:PRConfigPath).tmp"
+        Set-Content -Path $tmp -Value $json -Encoding UTF8
+        if (Test-Path $script:PRConfigPath) { [System.IO.File]::Replace($tmp, $script:PRConfigPath, [NullString]::Value) }
+        else { [System.IO.File]::Move($tmp, $script:PRConfigPath) }
+        return $null
+    } catch {
+        return $_.Exception.Message
+    }
+}
+
+# -------------------------------------------------------- updates / install --
+$script:PRRepo = 'TheAbider/PaperRoute'
+
+function ConvertTo-PRCmdArg {
+    # Quote a value for a child command line, doubling a trailing backslash so
+    # it does not escape the closing quote (matters for drive-root paths).
+    param([string]$Value)
+    if ($Value.EndsWith('\')) { $Value = $Value + '\' }
+    return '"' + $Value + '"'
+}
+
+function Get-PRSelfExe {
+    # Returns the compiled EXE path when running as the packaged app, else $null.
+    # As a loose .ps1 (including the ISE) $PSScriptRoot is set, so bail early.
+    if ($PSScriptRoot) { return $null }
+    $p = $null
+    try { $p = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName } catch { }
+    if ($p -and $p -match '(?i)\\PaperRouteConsole\.exe$') { return $p }
+    return $null
+}
+
+function ConvertTo-PRVersion {
+    param([string]$Text)
+    if (-not $Text) { return $null }
+    $m = [regex]::Match($Text, '(\d+)\.(\d+)\.(\d+)')
+    if (-not $m.Success) { return $null }
+    return [version]$m.Value
+}
+
+function Get-PRLatestRelease {
+    # Queries the GitHub releases API. Returns a small object or throws.
+    $uri = "https://api.github.com/repos/$($script:PRRepo)/releases/latest"
+    $headers = @{ 'User-Agent' = 'PaperRoute-Console'; 'Accept' = 'application/vnd.github+json' }
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+    $rel = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 20
+    $zip = $rel.assets | Where-Object { $_.name -match '(?i)^PaperRoute.*\.zip$' } | Select-Object -First 1
+    $exe = $rel.assets | Where-Object { $_.name -match '(?i)PaperRouteConsole\.exe$' } | Select-Object -First 1
+    return [pscustomobject]@{
+        Version  = (ConvertTo-PRVersion $rel.tag_name)
+        Tag      = $rel.tag_name
+        ZipUrl   = if ($zip) { $zip.browser_download_url } else { $null }
+        ExeUrl   = if ($exe) { $exe.browser_download_url } else { $null }
+        HtmlUrl  = $rel.html_url
+    }
+}
+
+function Invoke-PRSelfUpdate {
+    <#
+    EXE mode only. Downloads the release zip, extracts it, and hands off to a
+    detached updater that waits for us to exit, copies the new files over the
+    install folder (keeping your config file), and relaunches. Returns an error
+    string, or $null when the handoff started (the app then closes).
+    #>
+    param($Release)
+    $selfExe = Get-PRSelfExe
+    if (-not $selfExe) { return 'Self-update is only available in the packaged app. Use git pull for the source checkout.' }
+    if (-not $Release.ZipUrl) { return 'This release has no packaged zip to update from.' }
+    $installDir = Split-Path -Parent $selfExe
+    $work = Join-Path $env:TEMP ('PaperRouteUpdate-' + [guid]::NewGuid().ToString('N'))
+    $zipPath = Join-Path $work 'update.zip'
+    $extract = Join-Path $work 'extract'
+    try {
+        New-Item $work -ItemType Directory -Force | Out-Null
+        New-Item $extract -ItemType Directory -Force | Out-Null
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $Release.ZipUrl -OutFile $zipPath -Headers @{ 'User-Agent' = 'PaperRoute-Console' } -TimeoutSec 120
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extract)
+        # If the zip has a single top-level folder, descend into it.
+        $srcRoot = $extract
+        $top = @(Get-ChildItem $extract)
+        if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $srcRoot = $top[0].FullName }
+
+        $updater = Join-Path $work 'apply-update.ps1'
+        # The updater waits for us to actually exit, copies the new files over
+        # the install dir (keeping the operator's config), and only relaunches
+        # if robocopy succeeded. On failure it keeps the download and drops a
+        # note beside the EXE instead of leaving a half-updated install.
+        $updaterBody = @"
+param([int]`$WaitPid, [string]`$Src, [string]`$Dst, [string]`$Exe)
+`$deadline = (Get-Date).AddSeconds(90)
+while ((Get-Process -Id `$WaitPid -ErrorAction SilentlyContinue) -and (Get-Date) -lt `$deadline) { Start-Sleep -Milliseconds 500 }
+Start-Sleep -Seconds 1
+# Copy everything except the operator's own config, do not purge extras.
+& robocopy.exe `$Src `$Dst /E /XF paperroute.config.json defaults.json /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+`$rc = `$LASTEXITCODE
+if (`$rc -ge 8) {
+    Set-Content -Path (Join-Path `$Dst 'update-failed.log') -Value "robocopy exit `$rc updating from `$Src on `$(Get-Date -Format s). Your existing install is unchanged; the download is kept at `$Src." -Encoding UTF8
+    exit 1
+}
+Start-Process -FilePath `$Exe
+Start-Sleep -Seconds 2
+Remove-Item (Split-Path -Parent `$Src) -Recurse -Force -ErrorAction SilentlyContinue
+"@
+        Set-Content -Path $updater -Value $updaterBody -Encoding UTF8
+        # 5.1's Start-Process -ArgumentList space-joins without quoting, so any
+        # path with a space (a user profile, an install dir) would split. Build
+        # one pre-quoted argument string instead.
+        $argLine = ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File {0} -WaitPid {1} -Src {2} -Dst {3} -Exe {4}' -f (ConvertTo-PRCmdArg $updater), $PID, (ConvertTo-PRCmdArg $srcRoot), (ConvertTo-PRCmdArg $installDir), (ConvertTo-PRCmdArg $selfExe))
+        Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -WindowStyle Hidden
+        return $null
+    } catch {
+        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+        return "Update failed: $($_.Exception.Message)"
+    }
+}
+
+function Install-PRToPC {
+    <#
+    Copies this app to a stable per-user location and, in EXE mode, drops a
+    Start Menu shortcut so it launches normally and future updates land here.
+    Returns @{ Path; ShortcutCreated } or throws.
+    #>
+    $target = Join-Path $env:LOCALAPPDATA 'Programs\PaperRoute'
+    New-Item $target -ItemType Directory -Force | Out-Null
+    # Never copy a real config over an existing one at the destination.
+    $keepConfig = @()
+    if (Test-Path (Join-Path $target $script:PRConfigName)) { $keepConfig += $script:PRConfigName }
+    if (Test-Path (Join-Path $target 'defaults.json')) { $keepConfig += 'defaults.json' }
+    & robocopy.exe $script:PRRoot $target /E /XD builds .git /XF @($keepConfig) /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    # robocopy exit codes 0-7 are success; 8+ are failures.
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed copying to $target (exit $LASTEXITCODE)." }
+    $shortcutCreated = $false
+    $selfExe = Get-PRSelfExe
+    $launch = if ($selfExe) { Join-Path $target (Split-Path -Leaf $selfExe) } else { $null }
+    if ($launch -and (Test-Path $launch)) {
+        $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+        $lnk = Join-Path $startMenu 'PaperRoute Console.lnk'
+        $ws = New-Object -ComObject WScript.Shell
+        $sc = $ws.CreateShortcut($lnk)
+        $sc.TargetPath = $launch
+        $sc.WorkingDirectory = $target
+        $sc.Description = 'PaperRoute print server console'
+        $sc.Save()
+        $shortcutCreated = $true
+    }
+    return @{ Path = $target; ShortcutCreated = $shortcutCreated }
+}
+
+# ------------------------------------------------------------------ status ----
+function Test-PRAdmin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Get-PRStatus {
+    # All read-only. Never throws; unknown pieces come back as such.
+    $cfg = Read-PRConfig
+    $shareName = [string](Get-PRConfigValue $cfg 'shareName' 'PaperRoute')
+    $shareUser = [string](Get-PRConfigValue $cfg 'shareUser' 'paperroute')
+    $serverName = [string](Get-PRConfigValue $cfg 'serverName' $env:COMPUTERNAME)
+    $serverIp = [string](Get-PRConfigValue $cfg 'serverIp' '')
+    $stagingPath = [string](Get-PRConfigValue $cfg 'stagingPath' 'C:\PaperRoute')
+
+    $s = [ordered]@{
+        ServerName = $serverName; ServerIp = $serverIp
+        ShareOk = $false; ShareText = 'not shared'
+        AccountOk = $false; AccountText = 'missing'
+        FirewallOk = $false; FirewallText = 'unknown'
+        TaskOk = $false; TaskText = 'not registered'
+        QueueCount = 0
+        PublishedText = 'never'
+    }
+    try { $sh = Get-SmbShare -Name $shareName -ErrorAction SilentlyContinue; if ($sh) { $s.ShareOk = $true; $s.ShareText = "\\$serverName\$shareName" } } catch { }
+    try { if (Get-LocalUser -Name $shareUser -ErrorAction SilentlyContinue) { $s.AccountOk = $true; $s.AccountText = $shareUser } } catch { }
+    try {
+        $fps = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-28502' -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq $true -and $_.Profile.ToString() -match 'Domain|Private' })
+        if ($fps.Count -gt 0) { $s.FirewallOk = $true; $s.FirewallText = "$($fps.Count) rules on" } else { $s.FirewallText = 'not enabled' }
+    } catch { }
+    try { if (Get-ScheduledTask -TaskName 'PaperRoute Publish Queues' -ErrorAction SilentlyContinue) { $s.TaskOk = $true; $s.TaskText = 'registered' } } catch { }
+    try { $s.QueueCount = @(Get-Printer -ErrorAction SilentlyContinue | Where-Object { $_.Shared -and $_.ShareName }).Count } catch { }
+    try {
+        $qj = Join-Path $stagingPath 'queues.json'
+        if (Test-Path $qj) { $m = Get-Content $qj -Raw | ConvertFrom-Json; if ($m.generated) { $s.PublishedText = $m.generated } }
+    } catch { }
+    return $s
+}
+
+function Get-PRSharedPrinters {
+    $rows = @()
+    try {
+        $rows = Get-Printer -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            [pscustomobject]@{ Name = $_.Name; Shared = [bool]$_.Shared; ShareName = [string]$_.ShareName; Driver = $_.DriverName }
+        }
+    } catch { }
+    return @($rows)
+}
+
+function Get-PRDrivers {
+    $rows = @()
+    try {
+        $rows = Get-PrinterDriver -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            [pscustomobject]@{ Name = $_.Name; Version = "Type $($_.MajorVersion)"; Environment = $_.PrinterEnvironment }
+        }
+    } catch { }
+    return @($rows)
+}
+
+# ------------------------------------------------------- background work bag ---
+# A synchronized bag carries data into a background runspace and log/progress
+# lines back out. The UI drains it on a DispatcherTimer, so the window never
+# blocks while a script runs.
+function New-PRBag {
+    $bag = [hashtable]::Synchronized(@{})
+    $bag.Lines = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+    $bag.Progress = New-Object System.Collections.Concurrent.ConcurrentQueue[object]
+    $bag.Running = $true
+    $bag.PS = $null
+    $bag.RS = $null
+    $bag.Handle = $null
+    return $bag
+}
+
+function Start-PRWork {
+    param([hashtable]$Bag, [scriptblock]$Work)
+    $rs = [runspacefactory]::CreateRunspace()
+    $rs.ApartmentState = 'MTA'
+    $rs.ThreadOptions = 'ReuseThread'
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable('Bag', $Bag)
+    $ps = [powershell]::Create()
+    $ps.Runspace = $rs
+    [void]$ps.AddScript($Work)
+    $Bag.PS = $ps
+    $Bag.RS = $rs
+    $Bag.Handle = $ps.BeginInvoke()
+}
+
+# Scriptblock body used inside the runspace to stream a child script's output.
+$script:PRRunScriptBody = {
+    try {
+        $prArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Bag.Script) + $Bag.ScriptArgs
+        & powershell.exe @prArgs 2>&1 | ForEach-Object { $Bag.Lines.Enqueue([string]$_) }
+        $Bag.Lines.Enqueue("[finished, exit $LASTEXITCODE]")
+    } catch {
+        $Bag.Lines.Enqueue("ERROR: $($_.Exception.Message)")
+    } finally {
+        $Bag.Running = $false
+    }
+}
+
+# =============================================================================
+#  XAML
+# =============================================================================
+$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PaperRoute Console" Height="720" Width="1080" MinHeight="560" MinWidth="900"
+        WindowStartupLocation="CenterScreen" Background="#0F1116" FontFamily="Segoe UI">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Bg" Color="#0F1116"/>
+    <SolidColorBrush x:Key="Side" Color="#171A22"/>
+    <SolidColorBrush x:Key="Card" Color="#1B1F29"/>
+    <SolidColorBrush x:Key="Border" Color="#2A2F3C"/>
+    <SolidColorBrush x:Key="Text" Color="#E7E9EE"/>
+    <SolidColorBrush x:Key="Muted" Color="#9AA1AE"/>
+    <SolidColorBrush x:Key="Accent" Color="#4C8BF5"/>
+    <SolidColorBrush x:Key="Good" Color="#34D399"/>
+    <SolidColorBrush x:Key="Bad" Color="#F87171"/>
+    <SolidColorBrush x:Key="Warn" Color="#FBBF24"/>
+
+    <Style TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <Style x:Key="H1" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style x:Key="Sub" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Margin" Value="0,0,0,16"/>
+    </Style>
+
+    <Style x:Key="Nav" TargetType="Button">
+      <Setter Property="Height" Value="42"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="18,0,0,0"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Margin="10,2,10,2">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{TemplateBinding Padding}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="#222735"/>
+                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Primary" TargetType="Button">
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Padding" Value="16,0,16,0"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,10,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#5F9BF7"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Background" Value="#33384A"/><Setter Property="Foreground" Value="#7A828F"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource Primary}">
+      <Setter Property="Background" Value="#252A38"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{StaticResource Border}" BorderThickness="1">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2E3446"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6B7280"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Primary}">
+      <Setter Property="Background" Value="#7F2A2A"/>
+    </Style>
+
+    <Style x:Key="Field" TargetType="TextBox">
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Background" Value="#12151D"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="CaretBrush" Value="{StaticResource Text}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8,6,8,6"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style x:Key="Log" TargetType="TextBox">
+      <Setter Property="Background" Value="#0B0D12"/>
+      <Setter Property="Foreground" Value="#C7D0DC"/>
+      <Setter Property="FontFamily" Value="Consolas"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="IsReadOnly" Value="True"/>
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="TextWrapping" Value="NoWrap"/>
+      <Setter Property="Padding" Value="8"/>
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="0,10,0,3"/>
+    </Style>
+
+    <Style TargetType="DataGrid">
+      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="RowBackground" Value="#1B1F29"/>
+      <Setter Property="AlternatingRowBackground" Value="#1E232E"/>
+      <Setter Property="GridLinesVisibility" Value="None"/>
+      <Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="IsReadOnly" Value="True"/>
+      <Setter Property="AutoGenerateColumns" Value="True"/>
+      <Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="RowHeight" Value="28"/>
+    </Style>
+    <Style TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="#12151D"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Padding" Value="8,6,8,6"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style TargetType="DataGridCell">
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8,0,8,0"/>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True">
+          <Setter Property="Background" Value="#2B3550"/>
+          <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Background" Value="#12151D"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6"/>
+              <ToggleButton Focusable="False" IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="10,0,26,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <Path IsHitTestVisible="False" Data="M0,0 L4,4 L8,0 Z" Fill="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="#161A24" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6" MinWidth="{TemplateBinding ActualWidth}" Margin="0,4,0,0">
+                  <ScrollViewer><StackPanel IsItemsHost="True"/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Padding" Value="10,6,10,6"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="ib" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ib" Property="Background" Value="#26304A"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- Sidebar -->
+    <Border Grid.Column="0" Background="{StaticResource Side}">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="18,22,18,18">
+          <TextBlock Text="PaperRoute" FontSize="19" FontWeight="Bold"/>
+          <TextBlock Text="print server console" Foreground="{StaticResource Muted}" FontSize="12"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,6,0,0">
+          <Button x:Name="NavDashboard" Style="{StaticResource Nav}" Content="Dashboard"/>
+          <Button x:Name="NavHealth" Style="{StaticResource Nav}" Content="Health check"/>
+          <Button x:Name="NavSetup" Style="{StaticResource Nav}" Content="Setup"/>
+          <Button x:Name="NavQueues" Style="{StaticResource Nav}" Content="Queues"/>
+          <Button x:Name="NavDeploy" Style="{StaticResource Nav}" Content="Deploy to workstations"/>
+          <Button x:Name="NavDrivers" Style="{StaticResource Nav}" Content="Drivers"/>
+          <Button x:Name="NavSettings" Style="{StaticResource Nav}" Content="Settings"/>
+          <Button x:Name="NavAbout" Style="{StaticResource Nav}" Content="About"/>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Margin="18,0,18,16">
+          <Border x:Name="UpdateBadge" Background="#123020" CornerRadius="6" Padding="10,7,10,7" Margin="0,0,0,10" Visibility="Collapsed" Cursor="Hand">
+            <TextBlock x:Name="UpdateBadgeText" Foreground="{StaticResource Good}" FontSize="11" Text="Update available"/>
+          </Border>
+          <Border x:Name="AdminBadge" Background="#3A2A12" CornerRadius="6" Padding="10,7,10,7" Margin="0,0,0,10" Visibility="Collapsed">
+            <TextBlock x:Name="AdminBadgeText" Foreground="{StaticResource Warn}" FontSize="11" Text="Not elevated"/>
+          </Border>
+          <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="11" Text="v1.1.0"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Content -->
+    <Grid Grid.Column="1" Margin="28,24,28,24">
+
+      <!-- Dashboard -->
+      <Grid x:Name="PanelDashboard">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+          <StackPanel>
+            <TextBlock Style="{StaticResource H1}" Text="Dashboard"/>
+            <TextBlock Style="{StaticResource Sub}" Text="Live state of this print server."/>
+          </StackPanel>
+        </StackPanel>
+        <WrapPanel Grid.Row="1" x:Name="Tiles">
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <TextBlock Text="SERVER" Foreground="{StaticResource Muted}" FontSize="11"/>
+              <TextBlock x:Name="ValServer" Text="-" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <TextBlock x:Name="ValServerIp" Text="" Foreground="{StaticResource Muted}" FontSize="12"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotShare" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="PACKAGE SHARE" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
+              <TextBlock x:Name="ValShare" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotAccount" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="SHARE ACCOUNT" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
+              <TextBlock x:Name="ValAccount" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotFirewall" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="FIREWALL" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
+              <TextBlock x:Name="ValFirewall" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotTask" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="PUBLISH TASK" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
+              <TextBlock x:Name="ValTask" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+            <StackPanel>
+              <TextBlock Text="SHARED QUEUES" Foreground="{StaticResource Muted}" FontSize="11"/>
+              <TextBlock x:Name="ValQueues" Text="-" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <TextBlock x:Name="ValPublished" Text="" Foreground="{StaticResource Muted}" FontSize="11"/>
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,6,0,0">
+          <Button x:Name="BtnRefresh" Style="{StaticResource Ghost}" Content="Refresh"/>
+          <Button x:Name="BtnQuickPublish" Style="{StaticResource Ghost}" Content="Publish queues now"/>
+          <Button x:Name="BtnGoSetup" Style="{StaticResource Primary}" Content="Set up / repair server"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Health -->
+      <Grid x:Name="PanelHealth" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource H1}" Text="Health check"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Read-only. Checks every moving part of the server and tells you what is wrong in plain language."/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+          <Button x:Name="BtnHealthRun" Style="{StaticResource Primary}" Content="Run health check"/>
+          <Button x:Name="BtnHealthHtml" Style="{StaticResource Ghost}" Content="Save HTML report"/>
+        </StackPanel>
+        <TextBox Grid.Row="2" x:Name="HealthLog" Style="{StaticResource Log}"/>
+      </Grid>
+
+      <!-- Setup -->
+      <Grid x:Name="PanelSetup" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource H1}" Text="Setup"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Install or repair the server from the current settings. Preview first if you want to see every change before it happens."/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+          <Button x:Name="BtnPreview" Style="{StaticResource Ghost}" Content="Preview (dry run)"/>
+          <Button x:Name="BtnInstall" Style="{StaticResource Primary}" Content="Install / repair"/>
+          <Button x:Name="BtnRotate" Style="{StaticResource Ghost}" Content="Rotate share password"/>
+          <Button x:Name="BtnUninstall" Style="{StaticResource Danger}" Content="Uninstall server"/>
+        </StackPanel>
+        <TextBox Grid.Row="2" x:Name="SetupLog" Style="{StaticResource Log}"/>
+      </Grid>
+
+      <!-- Queues -->
+      <Grid x:Name="PanelQueues" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="150"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource H1}" Text="Queues"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Printers on this machine. Share the ones clients should get, then publish so they pick it up."/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+          <Button x:Name="BtnQueueRefresh" Style="{StaticResource Ghost}" Content="Refresh"/>
+          <Button x:Name="BtnShareSel" Style="{StaticResource Primary}" Content="Share selected"/>
+          <Button x:Name="BtnUnshareSel" Style="{StaticResource Ghost}" Content="Unshare selected"/>
+          <Button x:Name="BtnPublishNow" Style="{StaticResource Primary}" Content="Publish now"/>
+        </StackPanel>
+        <DataGrid Grid.Row="2" x:Name="GridQueues"/>
+        <TextBox Grid.Row="3" x:Name="QueueLog" Style="{StaticResource Log}" Margin="0,12,0,0"/>
+      </Grid>
+
+      <!-- Deploy -->
+      <Grid x:Name="PanelDeploy" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource H1}" Text="Deploy to workstations"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Push the client join to machines you administer, using a local admin credential valid on them. Only deploy to machines you are authorized to manage."/>
+        </StackPanel>
+        <Grid Grid.Row="1">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0" Margin="0,0,18,0">
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Discover a /24 (e.g. 10.0.0.0/24)"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBox x:Name="TxtSubnet" Style="{StaticResource Field}" Width="200"/>
+              <Button x:Name="BtnDiscover" Style="{StaticResource Ghost}" Content="Discover" Margin="10,0,0,0"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Targets (one host or IP per line - Discover fills this in)"/>
+            <TextBox x:Name="TxtTargets" Style="{StaticResource Field}" Height="120" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1">
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Local admin username (on the targets)"/>
+            <TextBox x:Name="TxtUser" Style="{StaticResource Field}"/>
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Password"/>
+            <PasswordBox x:Name="PwdPass" Height="32" Background="#12151D" Foreground="#E7E9EE" BorderBrush="#2A2F3C" BorderThickness="1" Padding="8,6,8,6"/>
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Method"/>
+            <ComboBox x:Name="CmbMethod"/>
+            <Button x:Name="BtnDeploy" Style="{StaticResource Primary}" Content="Deploy to targets" Margin="0,14,0,0" HorizontalAlignment="Left"/>
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="128"/></Grid.RowDefinitions>
+          <DataGrid Grid.Row="0" x:Name="GridDeploy"/>
+          <TextBox Grid.Row="1" x:Name="DeployLog" Style="{StaticResource Log}" Margin="0,12,0,0"/>
+        </Grid>
+      </Grid>
+
+      <!-- Drivers -->
+      <Grid x:Name="PanelDrivers" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="150"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource H1}" Text="Drivers"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Most drivers reach clients through Point and Print automatically. Export a package only for the ones that will not - unsigned or custom raster drivers."/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+          <Button x:Name="BtnDriverRefresh" Style="{StaticResource Ghost}" Content="Refresh"/>
+          <Button x:Name="BtnExportInf" Style="{StaticResource Primary}" Content="Export selected (INF)"/>
+          <Button x:Name="BtnExportRaw" Style="{StaticResource Ghost}" Content="Export selected (raw)"/>
+        </StackPanel>
+        <DataGrid Grid.Row="2" x:Name="GridDrivers"/>
+        <TextBox Grid.Row="3" x:Name="DriverLog" Style="{StaticResource Log}" Margin="0,12,0,0"/>
+      </Grid>
+
+      <!-- Settings -->
+      <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <TextBlock Style="{StaticResource H1}" Text="Settings"/>
+          <TextBlock Style="{StaticResource Sub}" Text="These are the values in paperroute.config.json. Save writes the file; the installer and deploy read it."/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Server name (leave blank = this computer)"/>
+              <TextBox x:Name="SetServerName" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Server IP (leave blank = auto-detect)"/>
+              <TextBox x:Name="SetServerIp" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Share name"/>
+              <TextBox x:Name="SetShareName" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Share account"/>
+              <TextBox x:Name="SetShareUser" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Share password (low-value by design; blank = generate on install)"/>
+              <StackPanel Orientation="Horizontal">
+                <TextBox x:Name="SetSharePassword" Style="{StaticResource Field}" Width="270"/>
+                <Button x:Name="BtnGenPass" Style="{StaticResource Ghost}" Content="Generate" Margin="10,0,0,0"/>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Staging path (backs the share)"/>
+              <TextBox x:Name="SetStagingPath" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Reconcile interval (hours)"/>
+              <TextBox x:Name="SetReconcileHours" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Publish interval (minutes)"/>
+              <TextBox x:Name="SetPublishMinutes" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Retired servers (comma separated)"/>
+              <TextBox x:Name="SetRetired" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Default printer: prefer pattern (regex, blank = off)"/>
+              <TextBox x:Name="SetPreferPattern" Style="{StaticResource Field}"/>
+              <TextBlock Style="{StaticResource FieldLabel}" Text="Default printer: avoid pattern (regex)"/>
+              <TextBox x:Name="SetAvoidPattern" Style="{StaticResource Field}"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+            <Button x:Name="BtnSaveConfig" Style="{StaticResource Primary}" Content="Save settings"/>
+            <Button x:Name="BtnReloadConfig" Style="{StaticResource Ghost}" Content="Reload from file"/>
+            <TextBlock x:Name="SettingsStatus" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- About -->
+      <StackPanel x:Name="PanelAbout" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource H1}" Text="About PaperRoute"/>
+        <TextBlock Style="{StaticResource Sub}" Text="A print server for Windows networks that never got a domain."/>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock x:Name="AboutVersion" FontSize="15" FontWeight="SemiBold" Text="Version 1.1.0"/>
+            <TextBlock Foreground="{StaticResource Muted}" Margin="0,6,0,0" Text="One script sets up the server, one command joins each workstation, and a background task keeps every machine's printers matching the server. This console drives the same scripts you can run by hand."/>
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+              <Button x:Name="BtnOpenGitHub" Style="{StaticResource Primary}" Content="Open on GitHub"/>
+              <Button x:Name="BtnOpenDeployDocs" Style="{StaticResource Ghost}" Content="Deployment guide"/>
+              <Button x:Name="BtnOpenFolder" Style="{StaticResource Ghost}" Content="Open install folder"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Updates and install"/>
+            <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource Muted}" Margin="0,6,0,0" Text="Checking for updates..."/>
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <Button x:Name="BtnCheckUpdate" Style="{StaticResource Ghost}" Content="Check for updates"/>
+              <Button x:Name="BtnUpdateNow" Style="{StaticResource Primary}" Content="Update now" Visibility="Collapsed"/>
+              <Button x:Name="BtnInstallPC" Style="{StaticResource Ghost}" Content="Install to this PC"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <TextBlock Foreground="{StaticResource Muted}" FontSize="12" Text="MIT licensed. Apart from the Deploy tab (which contacts the workstations you point it at), the only network calls the console makes are to your own print server and, for update checks, to GitHub."/>
+      </StackPanel>
+
+    </Grid>
+  </Grid>
+</Window>
+'@
+
+# =============================================================================
+#  Load window + wire up
+# =============================================================================
+$reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
+$win = [Windows.Markup.XamlReader]::Load($reader)
+
+function C($name) { return $win.FindName($name) }
+
+# Panels + nav map
+$panels = @{
+    Dashboard = C 'PanelDashboard'; Health = C 'PanelHealth'; Setup = C 'PanelSetup'; Queues = C 'PanelQueues'
+    Deploy = C 'PanelDeploy'; Drivers = C 'PanelDrivers'; Settings = C 'PanelSettings'; About = C 'PanelAbout'
+}
+$navButtons = @{
+    Dashboard = C 'NavDashboard'; Health = C 'NavHealth'; Setup = C 'NavSetup'; Queues = C 'NavQueues'
+    Deploy = C 'NavDeploy'; Drivers = C 'NavDrivers'; Settings = C 'NavSettings'; About = C 'NavAbout'
+}
+
+function Show-PRPanel {
+    param([string]$Name)
+    foreach ($k in $panels.Keys) {
+        $panels[$k].Visibility = if ($k -eq $Name) { 'Visible' } else { 'Collapsed' }
+        $navButtons[$k].Foreground = if ($k -eq $Name) { $win.FindResource('Text') } else { $win.FindResource('Muted') }
+    }
+    if ($Name -eq 'Queues') { Update-PRQueueGrid }
+    if ($Name -eq 'Drivers') { Update-PRDriverGrid }
+    if ($Name -eq 'Dashboard') { Update-PRDashboard }
+}
+
+foreach ($k in $navButtons.Keys) {
+    $target = $k
+    $navButtons[$k].Add_Click([System.Windows.RoutedEventHandler]{ Show-PRPanel $target }.GetNewClosure())
+}
+
+(C 'VersionText').Text = "v$($script:PRVersion)"
+(C 'AboutVersion').Text = "Version $($script:PRVersion)"
+
+# ------------------------------------------------------------ status/tiles ----
+function Update-PRDashboard {
+    $s = Get-PRStatus
+    (C 'ValServer').Text = $s.ServerName
+    (C 'ValServerIp').Text = $s.ServerIp
+    (C 'ValShare').Text = $s.ShareText
+    (C 'ValAccount').Text = $s.AccountText
+    (C 'ValFirewall').Text = $s.FirewallText
+    (C 'ValTask').Text = $s.TaskText
+    (C 'ValQueues').Text = [string]$s.QueueCount
+    (C 'ValPublished').Text = "published: $($s.PublishedText)"
+    $good = $win.FindResource('Good'); $bad = $win.FindResource('Bad')
+    (C 'DotShare').Fill = if ($s.ShareOk) { $good } else { $bad }
+    (C 'DotAccount').Fill = if ($s.AccountOk) { $good } else { $bad }
+    (C 'DotFirewall').Fill = if ($s.FirewallOk) { $good } else { $bad }
+    (C 'DotTask').Fill = if ($s.TaskOk) { $good } else { $bad }
+}
+
+function Update-PRQueueGrid {
+    $dt = New-Object System.Data.DataTable
+    [void]$dt.Columns.Add('Name'); [void]$dt.Columns.Add('Shared'); [void]$dt.Columns.Add('ShareName'); [void]$dt.Columns.Add('Driver')
+    foreach ($p in Get-PRSharedPrinters) {
+        $row = $dt.NewRow(); $row.Name = $p.Name; $row.Shared = if ($p.Shared) { 'yes' } else { '' }; $row.ShareName = $p.ShareName; $row.Driver = $p.Driver; $dt.Rows.Add($row)
+    }
+    (C 'GridQueues').ItemsSource = $dt.DefaultView
+}
+
+function Update-PRDriverGrid {
+    $dt = New-Object System.Data.DataTable
+    [void]$dt.Columns.Add('Name'); [void]$dt.Columns.Add('Version'); [void]$dt.Columns.Add('Environment')
+    foreach ($d in Get-PRDrivers) {
+        $row = $dt.NewRow(); $row.Name = $d.Name; $row.Version = $d.Version; $row.Environment = $d.Environment; $dt.Rows.Add($row)
+    }
+    (C 'GridDrivers').ItemsSource = $dt.DefaultView
+}
+
+# ------------------------------------------------------------ settings form ---
+function Update-PRSettingsForm {
+    $cfg = Read-PRConfig
+    (C 'SetServerName').Text = [string](Get-PRConfigValue $cfg 'serverName' '')
+    (C 'SetServerIp').Text = [string](Get-PRConfigValue $cfg 'serverIp' '')
+    (C 'SetShareName').Text = [string](Get-PRConfigValue $cfg 'shareName' 'PaperRoute')
+    (C 'SetShareUser').Text = [string](Get-PRConfigValue $cfg 'shareUser' 'paperroute')
+    (C 'SetSharePassword').Text = [string](Get-PRConfigValue $cfg 'sharePassword' '')
+    (C 'SetStagingPath').Text = [string](Get-PRConfigValue $cfg 'stagingPath' 'C:\PaperRoute')
+    (C 'SetReconcileHours').Text = [string](Get-PRConfigValue $cfg 'reconcileEveryHours' 10)
+    (C 'SetPublishMinutes').Text = [string](Get-PRConfigValue $cfg 'publishEveryMinutes' 30)
+    $retired = @(Get-PRConfigValue $cfg 'retiredServers' @() | Where-Object { $_ })
+    (C 'SetRetired').Text = ($retired -join ', ')
+    $dp = Get-PRConfigValue $cfg 'defaultPrinter' $null
+    (C 'SetPreferPattern').Text = [string](Get-PRConfigValue $dp 'preferPattern' '')
+    (C 'SetAvoidPattern').Text = [string](Get-PRConfigValue $dp 'avoidPattern' 'Microsoft Print to PDF|XPS|OneNote|Fax')
+}
+
+# ------------------------------------------------------------- work runner ----
+$script:PRBag = $null
+$script:PRLastBag = $null
+$script:PRActiveLog = $null
+$script:PRAfterWork = $null
+
+$script:PRTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:PRTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+$script:PRTimer.Add_Tick({
+    if (-not $script:PRBag) { return }
+    $line = ''
+    while ($script:PRBag.Lines.TryDequeue([ref]$line)) {
+        if ($script:PRActiveLog) {
+            $script:PRActiveLog.AppendText($line + "`r`n")
+            $script:PRActiveLog.ScrollToEnd()
+        }
+    }
+    $item = $null
+    while ($script:PRBag.Progress.TryDequeue([ref]$item)) {
+        Add-PRDeployRow $item
+    }
+    if (-not $script:PRBag.Running -and ($script:PRBag.Handle -and $script:PRBag.Handle.IsCompleted)) {
+        # Drain anything left, then finalize.
+        while ($script:PRBag.Lines.TryDequeue([ref]$line)) { if ($script:PRActiveLog) { $script:PRActiveLog.AppendText($line + "`r`n") } }
+        while ($script:PRBag.Progress.TryDequeue([ref]$item)) { Add-PRDeployRow $item }
+        try { $script:PRBag.PS.EndInvoke($script:PRBag.Handle) } catch { }
+        try { $script:PRBag.PS.Dispose() } catch { }
+        try { $script:PRBag.RS.Close(); $script:PRBag.RS.Dispose() } catch { }
+        $script:PRTimer.Stop()
+        Set-PRBusy $false
+        $after = $script:PRAfterWork
+        $script:PRLastBag = $script:PRBag
+        $script:PRBag = $null; $script:PRAfterWork = $null
+        if ($after) { try { & $after } catch { if ($script:PRActiveLog) { $script:PRActiveLog.AppendText("after-hook error: $($_.Exception.Message)`r`n") } } }
+    }
+})
+
+$script:PRBusyButtons = @('BtnPreview','BtnInstall','BtnRotate','BtnUninstall','BtnPublishNow','BtnShareSel','BtnUnshareSel','BtnQuickPublish','BtnExportInf','BtnExportRaw','BtnDeploy','BtnDiscover')
+function Set-PRBusy {
+    param([bool]$Busy)
+    foreach ($b in $script:PRBusyButtons) { $ctl = C $b; if ($ctl) { $ctl.IsEnabled = -not $Busy } }
+}
+
+function Start-PRScript {
+    <#
+    Runs a server\*.ps1 via a child powershell, streaming output into $Log.
+    #>
+    param([string]$ScriptName, [string[]]$Arguments, $Log, [scriptblock]$After)
+    if ($script:PRBag) { return }  # one op at a time
+    $scriptPath = Join-Path $script:PRServerDir $ScriptName
+    if (-not (Test-Path $scriptPath)) {
+        $Log.AppendText("ERROR: cannot find $scriptPath`r`n"); return
+    }
+    $Log.Clear()
+    $Log.AppendText("> $ScriptName $($Arguments -join ' ')`r`n`r`n")
+    $script:PRActiveLog = $Log
+    $script:PRAfterWork = $After
+    $bag = New-PRBag
+    $bag.Script = $scriptPath
+    $bag.ScriptArgs = $Arguments
+    $script:PRBag = $bag
+    Set-PRBusy $true
+    Start-PRWork -Bag $bag -Work $script:PRRunScriptBody
+    $script:PRTimer.Start()
+}
+
+# ----------------------------------------------------------------- deploy -----
+$script:PRDeployTable = $null
+function Reset-PRDeployGrid {
+    $script:PRDeployTable = New-Object System.Data.DataTable
+    [void]$script:PRDeployTable.Columns.Add('ComputerName')
+    [void]$script:PRDeployTable.Columns.Add('Status')
+    [void]$script:PRDeployTable.Columns.Add('Method')
+    [void]$script:PRDeployTable.Columns.Add('Detail')
+    (C 'GridDeploy').ItemsSource = $script:PRDeployTable.DefaultView
+}
+function Add-PRDeployRow {
+    param($item)
+    if (-not $script:PRDeployTable) { Reset-PRDeployGrid }
+    # Update an existing row for this host if present, else add.
+    $existing = $null
+    foreach ($r in $script:PRDeployTable.Rows) { if ($r.ComputerName -eq $item.ComputerName) { $existing = $r; break } }
+    if (-not $existing) { $existing = $script:PRDeployTable.NewRow(); $existing.ComputerName = [string]$item.ComputerName; $script:PRDeployTable.Rows.Add($existing) }
+    $existing.Status = [string]$item.Status
+    if ($item.PSObject.Properties['Method']) { $existing.Method = [string]$item.Method }
+    if ($item.PSObject.Properties['Detail']) { $existing.Detail = [string]$item.Detail }
+    try { (C 'GridDeploy').Items.Refresh() } catch { }
+}
+
+$script:PRDeployBody = {
+    try {
+        . $Bag.DeployScript
+        $sec = ConvertTo-SecureString $Bag.Pass -AsPlainText -Force
+        $cred = New-Object System.Management.Automation.PSCredential($Bag.User, $sec)
+        $Bag.Pass = $null
+        $join = Resolve-PRJoinCommand -StagingPath $Bag.StagingPath -Config $null
+        $Bag.Lines.Enqueue("Deploying to $($Bag.Targets.Count) target(s) via '$($Bag.Method)'...")
+        $prog = { param($r) $Bag.Progress.Enqueue($r) }
+        $results = Invoke-PRDeploy -ComputerName $Bag.Targets -Credential $cred -JoinCommand $join -Method $Bag.Method -TimeoutSec 180 -OnProgress $prog
+        $ok = @($results | Where-Object { $_.Status -eq 'Deployed' }).Count
+        $Bag.Lines.Enqueue("Done. $ok of $($Bag.Targets.Count) deployed.")
+    } catch {
+        $Bag.Lines.Enqueue("ERROR: $($_.Exception.Message)")
+    } finally {
+        $Bag.Running = $false
+    }
+}
+
+$script:PRDiscoverBody = {
+    try {
+        . $Bag.DeployScript
+        $Bag.Lines.Enqueue("Scanning $($Bag.Subnet) ...")
+        $exclude = @(@($Bag.ExcludeIp) + @(Get-PRLocalIPv4) | Where-Object { $_ } | Sort-Object -Unique)
+        $found = Find-PRWorkstations -Subnet $Bag.Subnet -ExcludeIp $exclude
+        $Bag.Lines.Enqueue("Found $($found.Count) reachable host(s).")
+        foreach ($f in $found) { $Bag.Progress.Enqueue([pscustomobject]@{ ComputerName = $f.IPAddress; Status = 'discovered'; Method = ''; Detail = $f.Name }) }
+        $Bag.FoundList = ($found | ForEach-Object { $_.IPAddress })
+    } catch {
+        $Bag.Lines.Enqueue("ERROR: $($_.Exception.Message)")
+    } finally {
+        $Bag.Running = $false
+    }
+}
+
+# --------------------------------------------------------- update checking ----
+$script:PRUpdateInfo = $null
+$script:PRUpdateBag = $null
+$script:PRUpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:PRUpdateTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+$script:PRUpdateTimer.Add_Tick({
+    if (-not $script:PRUpdateBag) { $script:PRUpdateTimer.Stop(); return }
+    if ($script:PRUpdateBag.Handle.IsCompleted) {
+        try { $script:PRUpdateBag.PS.EndInvoke($script:PRUpdateBag.Handle) } catch { }
+        $res = $script:PRUpdateBag.Result
+        try { $script:PRUpdateBag.PS.Dispose() } catch { }
+        try { $script:PRUpdateBag.RS.Close(); $script:PRUpdateBag.RS.Dispose() } catch { }
+        $script:PRUpdateTimer.Stop()
+        $script:PRUpdateBag = $null
+        Show-PRUpdateResult $res
+    }
+})
+
+function Show-PRUpdateResult {
+    param($res)
+    if (-not $res) { (C 'UpdateStatus').Text = 'Update check did not complete.'; return }
+    if (-not $res.ok) { (C 'UpdateStatus').Text = "Update check failed: $($res.error)"; return }
+    $latest = ConvertTo-PRVersion $res.tag
+    $cur = [version]$script:PRVersion
+    if ($latest -and $latest -gt $cur) {
+        $script:PRUpdateInfo = [pscustomobject]@{ Version = $latest; Tag = $res.tag; ZipUrl = $res.zipurl; HtmlUrl = $res.html }
+        (C 'UpdateStatus').Text = "Update available: v$cur to $($res.tag)."
+        (C 'UpdateStatus').Foreground = $win.FindResource('Good')
+        (C 'BtnUpdateNow').Visibility = 'Visible'
+        (C 'UpdateBadge').Visibility = 'Visible'
+        (C 'UpdateBadgeText').Text = "Update to $($res.tag)"
+    } else {
+        (C 'UpdateStatus').Text = "You are on the latest version (v$cur)."
+        (C 'UpdateStatus').Foreground = $win.FindResource('Muted')
+    }
+}
+
+function Start-PRUpdateCheck {
+    if ($script:PRUpdateBag) { return }
+    (C 'UpdateStatus').Text = 'Checking for updates...'
+    (C 'UpdateStatus').Foreground = $win.FindResource('Muted')
+    $bag = [hashtable]::Synchronized(@{})
+    $bag.Repo = $script:PRRepo
+    $bag.Result = $null
+    $rs = [runspacefactory]::CreateRunspace()
+    $rs.ApartmentState = 'MTA'
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable('Bag', $bag)
+    $ps = [powershell]::Create()
+    $ps.Runspace = $rs
+    [void]$ps.AddScript({
+        try {
+            $uri = "https://api.github.com/repos/$($Bag.Repo)/releases/latest"
+            $headers = @{ 'User-Agent' = 'PaperRoute-Console'; 'Accept' = 'application/vnd.github+json' }
+            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+            $rel = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 20
+            $zip = $rel.assets | Where-Object { $_.name -match '(?i)^PaperRoute.*\.zip$' } | Select-Object -First 1
+            $zipUrl = $null; if ($zip) { $zipUrl = $zip.browser_download_url }
+            $Bag.Result = [pscustomobject]@{ ok = $true; tag = $rel.tag_name; zipurl = $zipUrl; html = $rel.html_url }
+        } catch {
+            $Bag.Result = [pscustomobject]@{ ok = $false; error = $_.Exception.Message }
+        }
+    })
+    $bag.PS = $ps
+    $bag.RS = $rs
+    $bag.Handle = $ps.BeginInvoke()
+    $script:PRUpdateBag = $bag
+    $script:PRUpdateTimer.Start()
+}
+
+# =============================================================================
+#  Event wiring
+# =============================================================================
+
+# Dashboard
+(C 'BtnRefresh').Add_Click({ Update-PRDashboard })
+(C 'BtnGoSetup').Add_Click({ Show-PRPanel 'Setup' })
+(C 'BtnQuickPublish').Add_Click({
+    Show-PRPanel 'Setup'
+    Start-PRScript -ScriptName 'Publish-Queues.ps1' -Arguments @() -Log (C 'SetupLog') -After { Update-PRDashboard }
+})
+
+# Health
+(C 'BtnHealthRun').Add_Click({ Start-PRScript -ScriptName 'Test-PaperRoute.ps1' -Arguments @() -Log (C 'HealthLog') })
+(C 'BtnHealthHtml').Add_Click({
+    $out = Join-Path $env:TEMP 'PaperRoute-health.html'
+    Start-PRScript -ScriptName 'Test-PaperRoute.ps1' -Arguments @('-Html', $out) -Log (C 'HealthLog') -After ({ if (Test-Path $out) { Start-Process $out } }.GetNewClosure())
+})
+
+# Setup
+(C 'BtnPreview').Add_Click({ Start-PRScript -ScriptName 'Install-PaperRouteServer.ps1' -Arguments @('-DryRun') -Log (C 'SetupLog') })
+(C 'BtnInstall').Add_Click({
+    Start-PRScript -ScriptName 'Install-PaperRouteServer.ps1' -Arguments @() -Log (C 'SetupLog') -After { Update-PRDashboard }
+})
+(C 'BtnRotate').Add_Click({
+    $r = [System.Windows.MessageBox]::Show('Rotate the share password? Every workstation must rerun the join command afterward (their access, printing included, uses the old password until then).','Rotate password','YesNo','Warning')
+    if ($r -eq 'Yes') { Start-PRScript -ScriptName 'Install-PaperRouteServer.ps1' -Arguments @('-RotatePassword') -Log (C 'SetupLog') -After { Update-PRSettingsForm } }
+})
+(C 'BtnUninstall').Add_Click({
+    $r = [System.Windows.MessageBox]::Show('Remove the PaperRoute server from this machine? This removes the publish task and the share. Printers and their shares are not touched. Workstations keep their tasks until you run client\uninstall.ps1 on each.','Uninstall server','YesNo','Warning')
+    if ($r -eq 'Yes') { Start-PRScript -ScriptName 'Uninstall-PaperRouteServer.ps1' -Arguments @() -Log (C 'SetupLog') -After { Update-PRDashboard } }
+})
+
+# Queues
+(C 'BtnQueueRefresh').Add_Click({ Update-PRQueueGrid })
+(C 'BtnPublishNow').Add_Click({ Start-PRScript -ScriptName 'Publish-Queues.ps1' -Arguments @() -Log (C 'QueueLog') -After { Update-PRQueueGrid; Update-PRDashboard } })
+function Get-PRSelectedPrinter {
+    $grid = C 'GridQueues'
+    if ($grid.SelectedItem) { return [string]$grid.SelectedItem['Name'] }
+    return $null
+}
+(C 'BtnShareSel').Add_Click({
+    $name = Get-PRSelectedPrinter
+    if (-not $name) { (C 'QueueLog').AppendText("Select a printer first.`r`n"); return }
+    try {
+        $share = ($name -replace '[^A-Za-z0-9 ._-]', '').Trim()
+        Set-Printer -Name $name -Shared $true -ShareName $share -ErrorAction Stop
+        (C 'QueueLog').AppendText("Shared '$name' as '$share'. Publish to push it to clients.`r`n")
+        Update-PRQueueGrid
+    } catch { (C 'QueueLog').AppendText("ERROR: $($_.Exception.Message)`r`n") }
+})
+(C 'BtnUnshareSel').Add_Click({
+    $name = Get-PRSelectedPrinter
+    if (-not $name) { (C 'QueueLog').AppendText("Select a printer first.`r`n"); return }
+    try {
+        Set-Printer -Name $name -Shared $false -ErrorAction Stop
+        (C 'QueueLog').AppendText("Unshared '$name'. Publish so clients drop it.`r`n")
+        Update-PRQueueGrid
+    } catch { (C 'QueueLog').AppendText("ERROR: $($_.Exception.Message)`r`n") }
+})
+
+# Drivers
+(C 'BtnDriverRefresh').Add_Click({ Update-PRDriverGrid })
+function Get-PRSelectedDriver {
+    $grid = C 'GridDrivers'
+    if ($grid.SelectedItem) { return [string]$grid.SelectedItem['Name'] }
+    return $null
+}
+(C 'BtnExportInf').Add_Click({
+    $name = Get-PRSelectedDriver
+    if (-not $name) { (C 'DriverLog').AppendText("Select a driver first.`r`n"); return }
+    Start-PRScript -ScriptName 'Export-DriverPackage.ps1' -Arguments @('-DriverName', $name) -Log (C 'DriverLog')
+})
+(C 'BtnExportRaw').Add_Click({
+    $name = Get-PRSelectedDriver
+    if (-not $name) { (C 'DriverLog').AppendText("Select a driver first.`r`n"); return }
+    Start-PRScript -ScriptName 'Export-DriverPackage.ps1' -Arguments @('-DriverName', $name, '-Raw') -Log (C 'DriverLog')
+})
+
+# Settings
+(C 'BtnGenPass').Add_Click({ (C 'SetSharePassword').Text = New-PRSharePassword })
+(C 'BtnReloadConfig').Add_Click({ Update-PRSettingsForm; (C 'SettingsStatus').Text = 'Reloaded from file.' })
+(C 'BtnSaveConfig').Add_Click({
+    $vals = @{
+        serverName = (C 'SetServerName').Text; serverIp = (C 'SetServerIp').Text
+        shareName = (C 'SetShareName').Text; shareUser = (C 'SetShareUser').Text
+        sharePassword = (C 'SetSharePassword').Text; stagingPath = (C 'SetStagingPath').Text
+        reconcileEveryHours = (C 'SetReconcileHours').Text; publishEveryMinutes = (C 'SetPublishMinutes').Text
+        retiredServers = (C 'SetRetired').Text; preferPattern = (C 'SetPreferPattern').Text; avoidPattern = (C 'SetAvoidPattern').Text
+    }
+    $err = Save-PRConfig -Values $vals
+    if ($err) { (C 'SettingsStatus').Text = "Save failed: $err"; (C 'SettingsStatus').Foreground = $win.FindResource('Bad') }
+    else { (C 'SettingsStatus').Text = "Saved to $($script:PRConfigPath)."; (C 'SettingsStatus').Foreground = $win.FindResource('Good'); Update-PRDashboard }
+})
+
+# Deploy
+$cmb = C 'CmbMethod'
+[void]$cmb.Items.Add('Auto'); [void]$cmb.Items.Add('WinRM'); [void]$cmb.Items.Add('WMI')
+$cmb.SelectedIndex = 0
+Reset-PRDeployGrid
+(C 'BtnDiscover').Add_Click({
+    if ($script:PRBag) { return }
+    $subnet = (C 'TxtSubnet').Text.Trim()
+    if (-not $subnet) { (C 'DeployLog').AppendText("Enter a subnet like 10.0.0.0/24 first.`r`n"); return }
+    if (-not (Test-Path $script:PRDeployScript)) { (C 'DeployLog').AppendText("ERROR: Deploy-Workstations.ps1 not found.`r`n"); return }
+    (C 'DeployLog').Clear()
+    Reset-PRDeployGrid
+    $script:PRActiveLog = C 'DeployLog'
+    $cfg = Read-PRConfig
+    $bag = New-PRBag
+    $bag.DeployScript = $script:PRDeployScript
+    $bag.Subnet = $subnet
+    # Wrap the whole pipeline so this is always an array, never a scalar that
+    # would string-concatenate with the local IPs in the discover runspace.
+    $bag.ExcludeIp = @(@([string](Get-PRConfigValue $cfg 'serverIp' '')) | Where-Object { $_ })
+    $bag.FoundList = @()
+    $script:PRBag = $bag
+    $script:PRAfterWork = {
+        if ($script:PRLastBag -and $script:PRLastBag.FoundList) {
+            $ips = @($script:PRLastBag.FoundList)
+            if ($ips.Count -gt 0) { (C 'TxtTargets').Text = ($ips -join "`r`n") }
+        }
+    }
+    Set-PRBusy $true
+    Start-PRWork -Bag $bag -Work $script:PRDiscoverBody
+    $script:PRTimer.Start()
+})
+(C 'BtnDeploy').Add_Click({
+    if ($script:PRBag) { return }
+    $raw = (C 'TxtTargets').Text
+    $targets = @($raw -split '[\r\n,;]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($targets.Count -eq 0) { (C 'DeployLog').AppendText("Add at least one target (or Discover a subnet).`r`n"); return }
+    $user = (C 'TxtUser').Text.Trim()
+    $pass = (C 'PwdPass').Password
+    if (-not $user -or -not $pass) { (C 'DeployLog').AppendText("Enter the local admin username and password for the targets.`r`n"); return }
+    $confirm = [System.Windows.MessageBox]::Show("Deploy PaperRoute to $($targets.Count) machine(s)? Only proceed for machines you are authorized to administer.", 'Confirm deploy', 'YesNo', 'Question')
+    if ($confirm -ne 'Yes') { return }
+    (C 'DeployLog').Clear()
+    Reset-PRDeployGrid
+    $script:PRActiveLog = C 'DeployLog'
+    $cfg = Read-PRConfig
+    $bag = New-PRBag
+    $bag.DeployScript = $script:PRDeployScript
+    $bag.Targets = $targets
+    $bag.User = $user
+    $bag.Pass = $pass
+    $bag.Method = $cmb.SelectedItem
+    $bag.StagingPath = [string](Get-PRConfigValue $cfg 'stagingPath' 'C:\PaperRoute')
+    $script:PRBag = $bag
+    $script:PRAfterWork = { (C 'PwdPass').Clear() }
+    Set-PRBusy $true
+    Start-PRWork -Bag $bag -Work $script:PRDeployBody
+    $script:PRTimer.Start()
+})
+
+# About
+(C 'BtnOpenGitHub').Add_Click({ Start-Process 'https://github.com/TheAbider/PaperRoute' })
+(C 'BtnOpenDeployDocs').Add_Click({ Start-Process 'https://github.com/TheAbider/PaperRoute/blob/main/docs/DEPLOYMENT.md' })
+(C 'BtnOpenFolder').Add_Click({ Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $script:PRRoot) })
+(C 'BtnCheckUpdate').Add_Click({ Start-PRUpdateCheck })
+(C 'BtnInstallPC').Add_Click({
+    try {
+        $r = Install-PRToPC
+        $msg = "Installed to:`n$($r.Path)"
+        if ($r.ShortcutCreated) { $msg += "`n`nA Start Menu shortcut was created. Future updates land here." }
+        else { $msg += "`n`n(Running from source, so no Start Menu shortcut was created. The packaged EXE adds one.)" }
+        [System.Windows.MessageBox]::Show($msg, 'Install', 'OK', 'Information') | Out-Null
+    } catch {
+        [System.Windows.MessageBox]::Show("Install failed: $($_.Exception.Message)", 'Install', 'OK', 'Error') | Out-Null
+    }
+})
+(C 'BtnUpdateNow').Add_Click({
+    if (-not $script:PRUpdateInfo) { return }
+    if (-not (Get-PRSelfExe)) {
+        [System.Windows.MessageBox]::Show('Self-update runs from the packaged app (the EXE). For a source checkout, use git pull.', 'Update', 'OK', 'Information') | Out-Null
+        return
+    }
+    $r = [System.Windows.MessageBox]::Show("Download and install $($script:PRUpdateInfo.Tag)? The app will close and reopen when done.", 'Update PaperRoute', 'YesNo', 'Question')
+    if ($r -ne 'Yes') { return }
+    (C 'UpdateStatus').Text = 'Downloading update...'
+    # Flush the status to screen before the synchronous download blocks the UI.
+    $win.Dispatcher.Invoke([action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+    $err = Invoke-PRSelfUpdate -Release $script:PRUpdateInfo
+    if ($err) {
+        (C 'UpdateStatus').Text = $err
+        (C 'UpdateStatus').Foreground = $win.FindResource('Bad')
+    } else {
+        $win.Close()
+    }
+})
+(C 'UpdateBadge').Add_MouseLeftButtonUp({ Show-PRPanel 'About' })
+
+# Admin badge
+if (-not (Test-PRAdmin)) {
+    (C 'AdminBadge').Visibility = 'Visible'
+    (C 'AdminBadgeText').Text = 'Not elevated - setup actions need admin'
+}
+
+# Initial load
+Update-PRSettingsForm
+Update-PRDashboard
+Show-PRPanel 'Dashboard'
+Start-PRUpdateCheck
+
+[void]$win.ShowDialog()
