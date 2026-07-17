@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2 (2026-07-17)
+
+- The console now has a proper app icon (a printer mark), replacing the
+  generic default on the EXE, taskbar, and Start Menu shortcut.
+- Health tab: results render as colour-coded status rows (OK / WARN / FAIL)
+  with an overall banner, instead of a plain text log. The check runs in
+  process now, so it is faster and does not spawn a child window.
+- Dashboard: the one-line join command is shown with a Copy button, so you
+  can grab it without opening the share.
+
 ## 1.1.1 (2026-07-16)
 
 - Console redesign: refreshed dark theme, a sidebar with icons and an

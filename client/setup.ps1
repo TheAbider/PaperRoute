@@ -14,7 +14,7 @@ Output is a single status line, so RMM job logs stay readable.
 param()
 
 $ErrorActionPreference = 'Continue'
-$paperRouteVersion = '1.1.1'
+$paperRouteVersion = '1.1.2'
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $winPrincipal = New-Object Security.Principal.WindowsPrincipal($identity)

@@ -31,13 +31,17 @@ elevated).
 package share is up, the share account exists, the firewall rules are on, the
 publish task is registered, how many queues are shared, and when the manifest
 was last published. Green dot good, red dot needs attention. **Refresh** re-reads
-everything; **Publish queues now** pushes the current queue list to clients
-immediately.
+everything. Below the quick-action cards, the one-line **join command** is shown
+with a **Copy** button, so you can grab it for a workstation or your RMM without
+opening the share.
 
-**Health check**: a read-only doctor. **Run health check** verifies every moving
-part (share, permissions, account, firewall, services, publish task, manifest
-freshness, static IP, join command) and reports each as OK, WARN, or FAIL with a
-plain-language reason. **Save HTML report** writes and opens a shareable report.
+**Health check**: a read-only doctor. **Run check** verifies every moving part
+(share, permissions, account, firewall, services, publish task, manifest
+freshness, static IP, join command) and shows each as a colour-coded OK / WARN /
+FAIL row with a plain-language reason and an overall banner. **Save HTML report**
+writes and opens a shareable report.
+
+![PaperRoute Console - Health check](images/console-health.png)
 
 **Setup**: install or repair the server from your current settings. **Preview
 (dry run)** shows every change it would make without making any. **Install /

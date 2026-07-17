@@ -22,7 +22,7 @@ Runs on Windows PowerShell 5.1 (the shipped EXE) and PowerShell 7+.
 param()
 
 $ErrorActionPreference = 'Stop'
-$script:PRVersion = '1.1.1'
+$script:PRVersion = '1.1.2'
 
 # ---------------------------------------------------------- locate ourselves --
 # Works both as a loose .ps1 (gui\ folder, scripts in ..\server) and as the
@@ -762,26 +762,51 @@ $xaml = @'
         </UniformGrid>
 
         <TextBlock Grid.Row="2" Style="{StaticResource SectionLabel}" Text="QUICK ACTIONS" Margin="0,6,0,12"/>
-        <UniformGrid Grid.Row="3" Columns="4" VerticalAlignment="Top">
-          <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-          <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-          <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-          <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}" Margin="0"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-        </UniformGrid>
+        <StackPanel Grid.Row="3">
+          <UniformGrid Columns="4">
+            <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+            <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+            <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+            <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}" Margin="0"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+          </UniformGrid>
+          <Border Style="{StaticResource CardBox}" Padding="18,15,18,16" Margin="0,18,0,0">
+            <StackPanel>
+              <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="ONE-LINE JOIN COMMAND" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" x:Name="BtnCopyJoin" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Copy" VerticalAlignment="Center"/></StackPanel></Button>
+              </DockPanel>
+              <TextBox x:Name="TxtJoinCmd" IsReadOnly="True" Background="#0B0D12" Foreground="#C7D0DC" FontFamily="Consolas" FontSize="11.5" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="10" Margin="0,11,0,0" TextWrapping="Wrap" Height="60" VerticalScrollBarVisibility="Auto" Text="Run Setup to generate the join command."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
 
       <!-- Health -->
       <Grid x:Name="PanelHealth" Visibility="Collapsed">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <StackPanel Grid.Row="0">
-          <TextBlock Style="{StaticResource H1}" Text="Health check"/>
-          <TextBlock Style="{StaticResource Sub}" Text="Read-only. Checks every moving part of the server and tells you what is wrong in plain language."/>
-        </StackPanel>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
-          <Button x:Name="BtnHealthRun" Style="{StaticResource Primary}" Content="Run health check"/>
-          <Button x:Name="BtnHealthHtml" Style="{StaticResource Ghost}" Content="Save HTML report"/>
-        </StackPanel>
-        <TextBox Grid.Row="2" x:Name="HealthLog" Style="{StaticResource Log}"/>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
+            <TextBlock Style="{StaticResource H1}" Text="Health check"/>
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Read-only. Checks every moving part of the server and tells you what is wrong in plain language."/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="BtnHealthRun" Style="{StaticResource Primary}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Run check" VerticalAlignment="Center"/></StackPanel></Button>
+            <Button x:Name="BtnHealthHtml" Style="{StaticResource Ghost}" Content="Save HTML report" Margin="0"/>
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" x:Name="HealthOverall" CornerRadius="10" Padding="16,12,16,12" Margin="0,0,0,14" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="HealthOverallIcon" FontFamily="Segoe MDL2 Assets" FontSize="17" Margin="0,0,11,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="HealthOverallText" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="2" x:Name="HealthHint" Foreground="{StaticResource Muted}" FontSize="13" Text="Click Run check to inspect this server." Margin="2,4,0,0"/>
+        <Border Grid.Row="3" Style="{StaticResource CardBox}" Margin="0,8,0,0">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="HealthRows" Margin="2"/>
+          </ScrollViewer>
+        </Border>
       </Grid>
 
       <!-- Setup -->
@@ -973,7 +998,18 @@ function Show-PRPanel {
     }
     if ($Name -eq 'Queues') { Update-PRQueueGrid }
     if ($Name -eq 'Drivers') { Update-PRDriverGrid }
-    if ($Name -eq 'Dashboard') { Update-PRDashboard }
+    if ($Name -eq 'Dashboard') { Update-PRDashboard; Update-PRJoinCommand }
+}
+
+function Update-PRJoinCommand {
+    $cfg = Read-PRConfig
+    $staging = [string](Get-PRConfigValue $cfg 'stagingPath' 'C:\PaperRoute')
+    $jf = Join-Path $staging 'JOIN-COMMAND.txt'
+    if (Test-Path $jf) {
+        try { (C 'TxtJoinCmd').Text = (Get-Content $jf -Raw).Trim() } catch { }
+    } else {
+        (C 'TxtJoinCmd').Text = 'Run Setup to generate the join command. It is saved to JOIN-COMMAND.txt in the package share, ready to paste on a workstation or push through your RMM.'
+    }
 }
 
 foreach ($k in $navButtons.Keys) {
@@ -1072,6 +1108,120 @@ function Update-PRDashboard {
     $bag.PS = $ps; $bag.RS = $rs; $bag.Handle = $ps.BeginInvoke()
     $script:PRStatusBag = $bag
     $script:PRStatusTimer.Start()
+}
+
+# ---------------------------------------------------------- health (rows) -----
+# The health check is read-only, so it runs in process (dot-sourcing the same
+# Test-PaperRoute.ps1 the CLI uses) in a background runspace, and renders as
+# coloured status rows instead of a raw log dump.
+$script:PRHealthBody = {
+    . $Bag.HealthScript
+    $cfg = $null
+    if ($Bag.ConfigPath -and (Test-Path $Bag.ConfigPath)) { try { $cfg = Get-Content $Bag.ConfigPath -Raw | ConvertFrom-Json } catch { $cfg = $null } }
+    $results = @(Invoke-PRHealthChecks -Config $cfg)
+    $Bag.Results = $results
+    $Bag.Overall = Get-PROverallStatus -Results $results
+    $Bag.HtmlWritten = $false
+    if ($Bag.HtmlPath) {
+        try {
+            Add-Type -AssemblyName System.Web
+            $html = ConvertTo-PRHealthHtml -Results $results -Server $env:COMPUTERNAME -Generated (Get-Date -Format s) -Overall $Bag.Overall
+            Set-Content -Path $Bag.HtmlPath -Value $html -Encoding UTF8
+            $Bag.HtmlWritten = $true
+        } catch { $Bag.HtmlWritten = $false }
+    }
+}
+
+function New-PRHealthRow {
+    param($r)
+    $spec = switch ($r.Status) {
+        'Pass' { @('OK', $win.FindResource('Good'), '#12261C') }
+        'Warn' { @('WARN', $win.FindResource('Warn'), '#2E2413') }
+        default { @('FAIL', $win.FindResource('Bad'), '#2E1618') }
+    }
+    $row = New-Object System.Windows.Controls.Border
+    $row.Padding = New-Object System.Windows.Thickness(4, 11, 8, 11)
+    $row.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
+    $row.BorderBrush = $win.FindResource('Border')
+    $grid = New-Object System.Windows.Controls.Grid
+    $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = New-Object System.Windows.GridLength(64)
+    $c1 = New-Object System.Windows.Controls.ColumnDefinition
+    $grid.ColumnDefinitions.Add($c0); $grid.ColumnDefinitions.Add($c1)
+    $pill = New-Object System.Windows.Controls.Border
+    $pill.CornerRadius = New-Object System.Windows.CornerRadius(6)
+    $pill.Background = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($spec[2]))
+    $pill.Width = 50; $pill.Padding = New-Object System.Windows.Thickness(0, 3, 0, 3)
+    $pill.HorizontalAlignment = 'Left'; $pill.VerticalAlignment = 'Top'; $pill.Margin = New-Object System.Windows.Thickness(0, 1, 0, 0)
+    $pt = New-Object System.Windows.Controls.TextBlock
+    $pt.Text = $spec[0]; $pt.Foreground = $spec[1]; $pt.FontSize = 10.5; $pt.FontWeight = 'SemiBold'; $pt.TextAlignment = 'Center'
+    $pill.Child = $pt
+    [System.Windows.Controls.Grid]::SetColumn($pill, 0); [void]$grid.Children.Add($pill)
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $nm = New-Object System.Windows.Controls.TextBlock
+    $nm.Text = [string]$r.Name; $nm.FontSize = 13.5; $nm.FontWeight = 'SemiBold'; $nm.Foreground = $win.FindResource('Text')
+    $dt = New-Object System.Windows.Controls.TextBlock
+    $dt.Text = [string]$r.Detail; $dt.Foreground = $win.FindResource('Muted'); $dt.FontSize = 12.5; $dt.TextWrapping = 'Wrap'; $dt.Margin = New-Object System.Windows.Thickness(0, 2, 0, 0)
+    [void]$sp.Children.Add($nm); [void]$sp.Children.Add($dt)
+    [System.Windows.Controls.Grid]::SetColumn($sp, 1); [void]$grid.Children.Add($sp)
+    $row.Child = $grid
+    return $row
+}
+
+function Set-PRHealthResults {
+    param($results, $overall)
+    $host2 = C 'HealthRows'; $host2.Children.Clear()
+    foreach ($r in $results) { [void]$host2.Children.Add((New-PRHealthRow $r)) }
+    (C 'HealthHint').Visibility = 'Collapsed'
+    $ob = C 'HealthOverall'; $ob.Visibility = 'Visible'
+    $oi = C 'HealthOverallIcon'; $ot = C 'HealthOverallText'
+    switch ($overall) {
+        'Pass' { $ob.Background = (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#12261C'))); $oi.Text = [char]0xE930; $oi.Foreground = $win.FindResource('Good'); $ot.Text = 'Everything looks good'; $ot.Foreground = $win.FindResource('Good') }
+        'Warn' { $ob.Background = (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#2E2413'))); $oi.Text = [char]0xE7BA; $oi.Foreground = $win.FindResource('Warn'); $ot.Text = 'Some warnings - review below'; $ot.Foreground = $win.FindResource('Warn') }
+        default { $ob.Background = (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#2E1618'))); $oi.Text = [char]0xEA39; $oi.Foreground = $win.FindResource('Bad'); $ot.Text = 'Problems found - see below'; $ot.Foreground = $win.FindResource('Bad') }
+    }
+}
+
+$script:PRHealthBag = $null
+$script:PRHealthTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:PRHealthTimer.Interval = [TimeSpan]::FromMilliseconds(200)
+$script:PRHealthTimer.Add_Tick({
+    if (-not $script:PRHealthBag) { $script:PRHealthTimer.Stop(); return }
+    if ($script:PRHealthBag.Handle.IsCompleted) {
+        try { $script:PRHealthBag.PS.EndInvoke($script:PRHealthBag.Handle) } catch { }
+        $results = $script:PRHealthBag.Results; $overall = $script:PRHealthBag.Overall
+        $htmlPath = $script:PRHealthBag.HtmlPath; $htmlWritten = $script:PRHealthBag.HtmlWritten
+        try { $script:PRHealthBag.PS.Dispose() } catch { }
+        try { $script:PRHealthBag.RS.Close(); $script:PRHealthBag.RS.Dispose() } catch { }
+        $script:PRHealthTimer.Stop()
+        $script:PRHealthBag = $null
+        (C 'BtnHealthRun').IsEnabled = $true; (C 'BtnHealthHtml').IsEnabled = $true
+        if ($results) { Set-PRHealthResults $results $overall }
+        else { (C 'HealthHint').Text = 'Health check did not return.'; (C 'HealthHint').Visibility = 'Visible' }
+        if ($htmlPath -and $htmlWritten) { Start-Process $htmlPath }
+    }
+})
+
+function Start-PRHealthCheck {
+    param([string]$HtmlPath)
+    if ($script:PRHealthBag) { return }
+    (C 'HealthHint').Text = 'Running health check...'; (C 'HealthHint').Visibility = 'Visible'
+    (C 'HealthRows').Children.Clear()
+    (C 'HealthOverall').Visibility = 'Collapsed'
+    (C 'BtnHealthRun').IsEnabled = $false; (C 'BtnHealthHtml').IsEnabled = $false
+    $cfgPath = ''
+    foreach ($cand in @($script:PRConfigPath, $script:PRLegacyConfigPath)) { if (Test-Path $cand) { $cfgPath = $cand; break } }
+    $bag = [hashtable]::Synchronized(@{})
+    $bag.HealthScript = Join-Path $script:PRServerDir 'Test-PaperRoute.ps1'
+    $bag.ConfigPath = $cfgPath
+    $bag.HtmlPath = $HtmlPath
+    $bag.Results = $null; $bag.Overall = 'Pass'; $bag.HtmlWritten = $false
+    $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'MTA'; $rs.Open()
+    $rs.SessionStateProxy.SetVariable('Bag', $bag)
+    $ps = [powershell]::Create(); $ps.Runspace = $rs
+    [void]$ps.AddScript($script:PRHealthBody)
+    $bag.PS = $ps; $bag.RS = $rs; $bag.Handle = $ps.BeginInvoke()
+    $script:PRHealthBag = $bag
+    $script:PRHealthTimer.Start()
 }
 
 function Update-PRQueueGrid {
@@ -1313,17 +1463,24 @@ function Start-PRUpdateCheck {
 (C 'BtnGoSetup').Add_Click({ Show-PRPanel 'Setup' })
 (C 'BtnGoHealth').Add_Click({ Show-PRPanel 'Health' })
 (C 'BtnGoDeploy').Add_Click({ Show-PRPanel 'Deploy' })
+(C 'BtnCopyJoin').Add_Click({
+    try {
+        [System.Windows.Clipboard]::SetText((C 'TxtJoinCmd').Text)
+        (C 'BtnCopyJoin').IsEnabled = $false
+        $t = New-Object System.Windows.Threading.DispatcherTimer
+        $t.Interval = [TimeSpan]::FromMilliseconds(900)
+        $t.Add_Tick({ (C 'BtnCopyJoin').IsEnabled = $true; $t.Stop() }.GetNewClosure())
+        $t.Start()
+    } catch { }
+})
 (C 'BtnQuickPublish').Add_Click({
     Show-PRPanel 'Setup'
     Start-PRScript -ScriptName 'Publish-Queues.ps1' -Arguments @() -Log (C 'SetupLog') -After { Update-PRDashboard }
 })
 
 # Health
-(C 'BtnHealthRun').Add_Click({ Start-PRScript -ScriptName 'Test-PaperRoute.ps1' -Arguments @() -Log (C 'HealthLog') })
-(C 'BtnHealthHtml').Add_Click({
-    $out = Join-Path $env:TEMP 'PaperRoute-health.html'
-    Start-PRScript -ScriptName 'Test-PaperRoute.ps1' -Arguments @('-Html', $out) -Log (C 'HealthLog') -After ({ if (Test-Path $out) { Start-Process $out } }.GetNewClosure())
-})
+(C 'BtnHealthRun').Add_Click({ Start-PRHealthCheck })
+(C 'BtnHealthHtml').Add_Click({ Start-PRHealthCheck -HtmlPath (Join-Path $env:TEMP 'PaperRoute-health.html') })
 
 # Setup
 (C 'BtnPreview').Add_Click({ Start-PRScript -ScriptName 'Install-PaperRouteServer.ps1' -Arguments @('-DryRun') -Log (C 'SetupLog') })
