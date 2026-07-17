@@ -22,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '1.1.0'
+$version = '1.1.1'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $PSScriptRoot 'PaperRouteConsole.ps1'
 if (-not $OutDir) { $OutDir = Join-Path $repoRoot 'builds' }

@@ -52,7 +52,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.1.0'
+$paperRouteVersion = '1.1.1'
 
 # ---------------------------------------------------------------- helpers ---
 

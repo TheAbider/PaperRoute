@@ -22,7 +22,7 @@ Runs on Windows PowerShell 5.1 (the shipped EXE) and PowerShell 7+.
 param()
 
 $ErrorActionPreference = 'Stop'
-$script:PRVersion = '1.1.0'
+$script:PRVersion = '1.1.1'
 
 # ---------------------------------------------------------- locate ourselves --
 # Works both as a loose .ps1 (gui\ folder, scripts in ..\server) and as the
@@ -377,18 +377,22 @@ $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PaperRoute Console" Height="720" Width="1080" MinHeight="560" MinWidth="900"
-        WindowStartupLocation="CenterScreen" Background="#0F1116" FontFamily="Segoe UI">
+        WindowStartupLocation="CenterScreen" Background="#0E1116" FontFamily="Segoe UI" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
   <Window.Resources>
-    <SolidColorBrush x:Key="Bg" Color="#0F1116"/>
-    <SolidColorBrush x:Key="Side" Color="#171A22"/>
-    <SolidColorBrush x:Key="Card" Color="#1B1F29"/>
-    <SolidColorBrush x:Key="Border" Color="#2A2F3C"/>
-    <SolidColorBrush x:Key="Text" Color="#E7E9EE"/>
-    <SolidColorBrush x:Key="Muted" Color="#9AA1AE"/>
-    <SolidColorBrush x:Key="Accent" Color="#4C8BF5"/>
-    <SolidColorBrush x:Key="Good" Color="#34D399"/>
-    <SolidColorBrush x:Key="Bad" Color="#F87171"/>
-    <SolidColorBrush x:Key="Warn" Color="#FBBF24"/>
+    <SolidColorBrush x:Key="Bg" Color="#0E1116"/>
+    <SolidColorBrush x:Key="Side" Color="#14171E"/>
+    <SolidColorBrush x:Key="Card" Color="#191D27"/>
+    <SolidColorBrush x:Key="CardHi" Color="#1F2430"/>
+    <SolidColorBrush x:Key="Border" Color="#272D3B"/>
+    <SolidColorBrush x:Key="Text" Color="#ECEEF3"/>
+    <SolidColorBrush x:Key="Muted" Color="#8B93A3"/>
+    <SolidColorBrush x:Key="Faint" Color="#616A7B"/>
+    <SolidColorBrush x:Key="Accent" Color="#5B8CFA"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#1B2740"/>
+    <SolidColorBrush x:Key="AccentText" Color="#A9C2FF"/>
+    <SolidColorBrush x:Key="Good" Color="#3ECF8E"/>
+    <SolidColorBrush x:Key="Bad" Color="#F0736F"/>
+    <SolidColorBrush x:Key="Warn" Color="#F2B84B"/>
 
     <Style TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
@@ -396,39 +400,98 @@ $xaml = @'
     </Style>
 
     <Style x:Key="H1" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="22"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="FontSize" Value="23"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Margin" Value="0,0,0,3"/>
     </Style>
     <Style x:Key="Sub" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-      <Setter Property="Margin" Value="0,0,0,16"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,0,0,18"/>
     </Style>
-
-    <Style x:Key="Nav" TargetType="Button">
-      <Setter Property="Height" Value="42"/>
-      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Padding" Value="18,0,0,0"/>
-      <Setter Property="FontSize" Value="14"/>
+    <Style x:Key="SectionLabel" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="CardBox" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style x:Key="Tile" TargetType="Border" BasedOn="{StaticResource CardBox}">
+      <Setter Property="Padding" Value="18,15,18,15"/>
+      <Setter Property="Margin" Value="0,0,14,14"/>
+    </Style>
+    <Style x:Key="ActionCard" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,14,0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Top"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Margin="10,2,10,2">
-              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{TemplateBinding Padding}"/>
+            <Border x:Name="b" Background="{StaticResource Card}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="12" Padding="16,15,16,15">
+              <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="#222735"/>
-                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                <Setter TargetName="b" Property="Background" Value="{StaticResource CardHi}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Accent}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+
+    <Style x:Key="Nav" TargetType="Button">
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="13,0,0,0"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Margin="10,2,12,2">
+              <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8"/>
+              <Border x:Name="bar" Width="3" Height="17" HorizontalAlignment="Left" Background="{StaticResource Accent}" CornerRadius="2" Margin="0,0,0,0" Visibility="Collapsed"/>
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{TemplateBinding Padding}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="#1B2130"/>
+                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="b" Property="Background" Value="{StaticResource AccentSoft}"/>
+                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="NavIcon" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Width" Value="27"/>
+      <Setter Property="TextWrapping" Value="NoWrap"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+    </Style>
+    <Style x:Key="NavText" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="NoWrap"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
     </Style>
 
     <Style x:Key="Primary" TargetType="Button">
@@ -590,35 +653,46 @@ $xaml = @'
     </Grid.ColumnDefinitions>
 
     <!-- Sidebar -->
-    <Border Grid.Column="0" Background="{StaticResource Side}">
+    <Border Grid.Column="0" Background="{StaticResource Side}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,1,0">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Margin="18,22,18,18">
-          <TextBlock Text="PaperRoute" FontSize="19" FontWeight="Bold"/>
-          <TextBlock Text="print server console" Foreground="{StaticResource Muted}" FontSize="12"/>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,22,18,20">
+          <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource Accent}" Margin="0,0,11,0">
+            <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="PaperRoute" FontSize="16" FontWeight="Bold"/>
+            <TextBlock Text="print server console" Foreground="{StaticResource Faint}" FontSize="11"/>
+          </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Row="1" Margin="0,6,0,0">
-          <Button x:Name="NavDashboard" Style="{StaticResource Nav}" Content="Dashboard"/>
-          <Button x:Name="NavHealth" Style="{StaticResource Nav}" Content="Health check"/>
-          <Button x:Name="NavSetup" Style="{StaticResource Nav}" Content="Setup"/>
-          <Button x:Name="NavQueues" Style="{StaticResource Nav}" Content="Queues"/>
-          <Button x:Name="NavDeploy" Style="{StaticResource Nav}" Content="Deploy to workstations"/>
-          <Button x:Name="NavDrivers" Style="{StaticResource Nav}" Content="Drivers"/>
-          <Button x:Name="NavSettings" Style="{StaticResource Nav}" Content="Settings"/>
-          <Button x:Name="NavAbout" Style="{StaticResource Nav}" Content="About"/>
+        <StackPanel Grid.Row="1" Margin="0,4,0,0">
+          <Button x:Name="NavDashboard" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/><TextBlock Style="{StaticResource NavText}" Text="Dashboard"/></StackPanel></Button>
+          <Button x:Name="NavHealth" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE95E;"/><TextBlock Style="{StaticResource NavText}" Text="Health check"/></StackPanel></Button>
+          <Button x:Name="NavSetup" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE90F;"/><TextBlock Style="{StaticResource NavText}" Text="Setup"/></StackPanel></Button>
+          <Button x:Name="NavQueues" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE749;"/><TextBlock Style="{StaticResource NavText}" Text="Queues"/></StackPanel></Button>
+          <Button x:Name="NavDeploy" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE968;"/><TextBlock Style="{StaticResource NavText}" Text="Deploy to workstations"/></StackPanel></Button>
+          <Button x:Name="NavDrivers" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE950;"/><TextBlock Style="{StaticResource NavText}" Text="Drivers"/></StackPanel></Button>
+          <Button x:Name="NavSettings" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/><TextBlock Style="{StaticResource NavText}" Text="Settings"/></StackPanel></Button>
+          <Button x:Name="NavAbout" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;"/><TextBlock Style="{StaticResource NavText}" Text="About"/></StackPanel></Button>
         </StackPanel>
         <StackPanel Grid.Row="2" Margin="18,0,18,16">
-          <Border x:Name="UpdateBadge" Background="#123020" CornerRadius="6" Padding="10,7,10,7" Margin="0,0,0,10" Visibility="Collapsed" Cursor="Hand">
-            <TextBlock x:Name="UpdateBadgeText" Foreground="{StaticResource Good}" FontSize="11" Text="Update available"/>
+          <Border x:Name="UpdateBadge" Background="#12261C" CornerRadius="8" Padding="11,8,11,8" Margin="0,0,0,10" Visibility="Collapsed" Cursor="Hand">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Good}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="UpdateBadgeText" Foreground="{StaticResource Good}" FontSize="11.5" Text="Update available" VerticalAlignment="Center"/>
+            </StackPanel>
           </Border>
-          <Border x:Name="AdminBadge" Background="#3A2A12" CornerRadius="6" Padding="10,7,10,7" Margin="0,0,0,10" Visibility="Collapsed">
-            <TextBlock x:Name="AdminBadgeText" Foreground="{StaticResource Warn}" FontSize="11" Text="Not elevated"/>
+          <Border x:Name="AdminBadge" Background="#2E2413" CornerRadius="8" Padding="11,8,11,8" Margin="0,0,0,10" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Warn}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="AdminBadgeText" Foreground="{StaticResource Warn}" FontSize="11.5" Text="Not elevated" VerticalAlignment="Center"/>
+            </StackPanel>
           </Border>
-          <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="11" Text="v1.1.0"/>
+          <TextBlock x:Name="VersionText" Foreground="{StaticResource Faint}" FontSize="11" Text="v1.1.0" Margin="4,0,0,0"/>
         </StackPanel>
       </Grid>
     </Border>
@@ -628,58 +702,72 @@ $xaml = @'
 
       <!-- Dashboard -->
       <Grid x:Name="PanelDashboard">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-          <StackPanel>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid Grid.Row="0" Margin="0,0,0,20">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
             <TextBlock Style="{StaticResource H1}" Text="Dashboard"/>
-            <TextBlock Style="{StaticResource Sub}" Text="Live state of this print server."/>
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Live state of this print server."/>
           </StackPanel>
-        </StackPanel>
-        <WrapPanel Grid.Row="1" x:Name="Tiles">
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="HeaderStatusPill" CornerRadius="20" Background="{StaticResource AccentSoft}" Padding="12,6,14,6" Margin="0,0,12,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="HeaderStatusDot" Width="8" Height="8" Fill="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="HeaderStatusText" Text="checking..." FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="BtnRefresh" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Refresh" VerticalAlignment="Center"/></StackPanel></Button>
+          </StackPanel>
+        </Grid>
+
+        <UniformGrid Grid.Row="1" Columns="3">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <TextBlock Text="SERVER" Foreground="{StaticResource Muted}" FontSize="11"/>
-              <TextBlock x:Name="ValServer" Text="-" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0"/>
-              <TextBlock x:Name="ValServerIp" Text="" Foreground="{StaticResource Muted}" FontSize="12"/>
+              <TextBlock Style="{StaticResource SectionLabel}" Text="SERVER"/>
+              <TextBlock x:Name="ValServer" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="ValServerIp" Text="" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0"/>
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotShare" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="PACKAGE SHARE" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
-              <TextBlock x:Name="ValShare" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PACKAGE SHARE"/><Ellipse DockPanel.Dock="Right" x:Name="DotShare" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+              <TextBlock x:Name="ValShare" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotAccount" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="SHARE ACCOUNT" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
-              <TextBlock x:Name="ValAccount" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="SHARE ACCOUNT"/><Ellipse DockPanel.Dock="Right" x:Name="DotAccount" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+              <TextBlock x:Name="ValAccount" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotFirewall" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="FIREWALL" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
-              <TextBlock x:Name="ValFirewall" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="FIREWALL"/><Ellipse DockPanel.Dock="Right" x:Name="DotFirewall" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+              <TextBlock x:Name="ValFirewall" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <StackPanel Orientation="Horizontal"><Ellipse x:Name="DotTask" Width="9" Height="9" Fill="{StaticResource Muted}" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="PUBLISH TASK" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
-              <TextBlock x:Name="ValTask" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PUBLISH TASK"/><Ellipse DockPanel.Dock="Right" x:Name="DotTask" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+              <TextBlock x:Name="ValTask" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Card}" CornerRadius="10" Width="248" Height="96" Margin="0,0,14,14" Padding="16">
+          <Border Style="{StaticResource Tile}">
             <StackPanel>
-              <TextBlock Text="SHARED QUEUES" Foreground="{StaticResource Muted}" FontSize="11"/>
-              <TextBlock x:Name="ValQueues" Text="-" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0"/>
-              <TextBlock x:Name="ValPublished" Text="" Foreground="{StaticResource Muted}" FontSize="11"/>
+              <TextBlock Style="{StaticResource SectionLabel}" Text="SHARED QUEUES"/>
+              <TextBlock x:Name="ValQueues" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0"/>
+              <TextBlock x:Name="ValPublished" Text="" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-        </WrapPanel>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,6,0,0">
-          <Button x:Name="BtnRefresh" Style="{StaticResource Ghost}" Content="Refresh"/>
-          <Button x:Name="BtnQuickPublish" Style="{StaticResource Ghost}" Content="Publish queues now"/>
-          <Button x:Name="BtnGoSetup" Style="{StaticResource Primary}" Content="Set up / repair server"/>
-        </StackPanel>
+        </UniformGrid>
+
+        <TextBlock Grid.Row="2" Style="{StaticResource SectionLabel}" Text="QUICK ACTIONS" Margin="0,6,0,12"/>
+        <UniformGrid Grid.Row="3" Columns="4" VerticalAlignment="Top">
+          <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+          <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+          <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+          <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}" Margin="0"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+        </UniformGrid>
       </Grid>
 
       <!-- Health -->
@@ -881,7 +969,7 @@ function Show-PRPanel {
     param([string]$Name)
     foreach ($k in $panels.Keys) {
         $panels[$k].Visibility = if ($k -eq $Name) { 'Visible' } else { 'Collapsed' }
-        $navButtons[$k].Foreground = if ($k -eq $Name) { $win.FindResource('Text') } else { $win.FindResource('Muted') }
+        $navButtons[$k].Tag = if ($k -eq $Name) { 'active' } else { '' }
     }
     if ($Name -eq 'Queues') { Update-PRQueueGrid }
     if ($Name -eq 'Drivers') { Update-PRDriverGrid }
@@ -897,8 +985,30 @@ foreach ($k in $navButtons.Keys) {
 (C 'AboutVersion').Text = "Version $($script:PRVersion)"
 
 # ------------------------------------------------------------ status/tiles ----
-function Update-PRDashboard {
-    $s = Get-PRStatus
+# Status probing (Get-SmbShare/Get-Printer/Get-NetFirewallRule/...) can take
+# several seconds on the first call while their modules autoload, so it runs
+# in a background runspace and the tiles fill in when it returns. The UI never
+# blocks on it, which is what keeps opening and navigating instant.
+$script:PRStatusBody = {
+    $s = @{
+        ServerName = $Bag.ServerName; ServerIp = $Bag.ServerIp
+        ShareOk = $false; ShareText = 'not shared'
+        AccountOk = $false; AccountText = 'missing'
+        FirewallOk = $false; FirewallText = 'not enabled'
+        TaskOk = $false; TaskText = 'not registered'
+        QueueCount = 0; PublishedText = 'never'
+    }
+    try { $sh = Get-SmbShare -Name $Bag.ShareName -ErrorAction SilentlyContinue; if ($sh) { $s.ShareOk = $true; $s.ShareText = "\\$($Bag.ServerName)\$($Bag.ShareName)" } } catch { }
+    try { if (Get-LocalUser -Name $Bag.ShareUser -ErrorAction SilentlyContinue) { $s.AccountOk = $true; $s.AccountText = $Bag.ShareUser } } catch { }
+    try { $fps = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-28502' -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq $true -and $_.Profile.ToString() -match 'Domain|Private' }); if ($fps.Count -gt 0) { $s.FirewallOk = $true; $s.FirewallText = "$($fps.Count) rules on" } } catch { }
+    try { if (Get-ScheduledTask -TaskName 'PaperRoute Publish Queues' -ErrorAction SilentlyContinue) { $s.TaskOk = $true; $s.TaskText = 'registered' } } catch { }
+    try { $s.QueueCount = @(Get-Printer -ErrorAction SilentlyContinue | Where-Object { $_.Shared -and $_.ShareName }).Count } catch { }
+    try { $qj = Join-Path $Bag.StagingPath 'queues.json'; if (Test-Path $qj) { $m = Get-Content $qj -Raw | ConvertFrom-Json; if ($m.generated) { $s.PublishedText = $m.generated } } } catch { }
+    $Bag.Result = $s
+}
+
+function Set-PRStatusTiles {
+    param($s)
     (C 'ValServer').Text = $s.ServerName
     (C 'ValServerIp').Text = $s.ServerIp
     (C 'ValShare').Text = $s.ShareText
@@ -912,6 +1022,56 @@ function Update-PRDashboard {
     (C 'DotAccount').Fill = if ($s.AccountOk) { $good } else { $bad }
     (C 'DotFirewall').Fill = if ($s.FirewallOk) { $good } else { $bad }
     (C 'DotTask').Fill = if ($s.TaskOk) { $good } else { $bad }
+    $allOk = $s.ShareOk -and $s.AccountOk -and $s.FirewallOk -and $s.TaskOk
+    if ($allOk) {
+        (C 'HeaderStatusText').Text = 'All systems go'
+        (C 'HeaderStatusDot').Fill = $good
+        (C 'HeaderStatusPill').Background = (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#12261C')))
+        (C 'HeaderStatusText').Foreground = $good
+    } else {
+        (C 'HeaderStatusText').Text = 'Needs setup'
+        (C 'HeaderStatusDot').Fill = $win.FindResource('Warn')
+        (C 'HeaderStatusPill').Background = (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#2E2413')))
+        (C 'HeaderStatusText').Foreground = $win.FindResource('Warn')
+    }
+}
+
+$script:PRStatusBag = $null
+$script:PRStatusTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:PRStatusTimer.Interval = [TimeSpan]::FromMilliseconds(200)
+$script:PRStatusTimer.Add_Tick({
+    if (-not $script:PRStatusBag) { $script:PRStatusTimer.Stop(); return }
+    if ($script:PRStatusBag.Handle.IsCompleted) {
+        try { $script:PRStatusBag.PS.EndInvoke($script:PRStatusBag.Handle) } catch { }
+        $s = $script:PRStatusBag.Result
+        try { $script:PRStatusBag.PS.Dispose() } catch { }
+        try { $script:PRStatusBag.RS.Close(); $script:PRStatusBag.RS.Dispose() } catch { }
+        $script:PRStatusTimer.Stop()
+        $script:PRStatusBag = $null
+        if ($s) { Set-PRStatusTiles $s }
+    }
+})
+
+function Update-PRDashboard {
+    if ($script:PRStatusBag) { return }  # a refresh is already in flight
+    (C 'HeaderStatusText').Text = 'checking...'
+    (C 'HeaderStatusText').Foreground = $win.FindResource('Muted')
+    (C 'HeaderStatusDot').Fill = $win.FindResource('Muted')
+    $cfg = Read-PRConfig
+    $bag = [hashtable]::Synchronized(@{})
+    $bag.ShareName = [string](Get-PRConfigValue $cfg 'shareName' 'PaperRoute')
+    $bag.ShareUser = [string](Get-PRConfigValue $cfg 'shareUser' 'paperroute')
+    $bag.ServerName = [string](Get-PRConfigValue $cfg 'serverName' $env:COMPUTERNAME)
+    $bag.ServerIp = [string](Get-PRConfigValue $cfg 'serverIp' '')
+    $bag.StagingPath = [string](Get-PRConfigValue $cfg 'stagingPath' 'C:\PaperRoute')
+    $bag.Result = $null
+    $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'MTA'; $rs.Open()
+    $rs.SessionStateProxy.SetVariable('Bag', $bag)
+    $ps = [powershell]::Create(); $ps.Runspace = $rs
+    [void]$ps.AddScript($script:PRStatusBody)
+    $bag.PS = $ps; $bag.RS = $rs; $bag.Handle = $ps.BeginInvoke()
+    $script:PRStatusBag = $bag
+    $script:PRStatusTimer.Start()
 }
 
 function Update-PRQueueGrid {
@@ -1151,6 +1311,8 @@ function Start-PRUpdateCheck {
 # Dashboard
 (C 'BtnRefresh').Add_Click({ Update-PRDashboard })
 (C 'BtnGoSetup').Add_Click({ Show-PRPanel 'Setup' })
+(C 'BtnGoHealth').Add_Click({ Show-PRPanel 'Health' })
+(C 'BtnGoDeploy').Add_Click({ Show-PRPanel 'Deploy' })
 (C 'BtnQuickPublish').Add_Click({
     Show-PRPanel 'Setup'
     Start-PRScript -ScriptName 'Publish-Queues.ps1' -Arguments @() -Log (C 'SetupLog') -After { Update-PRDashboard }

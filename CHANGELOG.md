@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 (2026-07-16)
+
+- Console redesign: refreshed dark theme, a sidebar with icons and an
+  active-item highlight, a responsive dashboard with an overall status pill
+  and quick-action cards, and refined typography and spacing throughout.
+- Performance: server status is now gathered on a background thread, so the
+  console opens and navigates instantly instead of freezing on the first
+  status probe (which could take several seconds while its modules loaded).
+
 ## 1.1.0 (2026-07-16)
 
 - **PaperRoute Console**: a WPF GUI (`gui/PaperRouteConsole.ps1`, compiled to a

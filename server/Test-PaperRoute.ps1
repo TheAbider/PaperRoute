@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.1.0'
+$paperRouteVersion = '1.1.1'
 
 function Get-PRHealthConfigValue {
     param($Object, [string]$Name, $Fallback)
