@@ -39,7 +39,7 @@ opening the share.
 
 **Health check**: a read-only doctor. **Run check** verifies every moving part
 (share, permissions, account, firewall, services, publish task, manifest
-freshness, static IP, join command) and shows each as a colour-coded OK / WARN /
+freshness, static IP, join command) and shows each as a color-coded OK / WARN /
 FAIL row with a plain-language reason and an overall banner. **Save HTML report**
 writes and opens a shareable report.
 
