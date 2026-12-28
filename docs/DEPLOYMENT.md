@@ -5,7 +5,7 @@ every machine, fastest first. Pick one. You do not need a domain, an RMM, or
 any paid tool for any of them.
 
 If you have not set up the server yet, do that first: the
-[README quick start](../README.md#quick-start) takes about five minutes. Everything
+[README setup](../README.md#setup) takes about five minutes. Everything
 below assumes `\\SERVER\PaperRoute` exists and your printers are shared.
 
 - [The 30-second version](#the-30-second-version)
