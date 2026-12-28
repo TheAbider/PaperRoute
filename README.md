@@ -100,57 +100,15 @@ $cred = Get-Credential                                    # local admin on the P
 
 ## How It Works
 
-```mermaid
----
-config:
-  look: classic
-  theme: base
-  htmlLabels: false
-  flowchart: {wrappingWidth: 900, padding: 16, diagramPadding: 10, nodeSpacing: 30, rankSpacing: 42}
-  themeVariables: {primaryColor: "#1b2733", primaryTextColor: "#e6edf3", primaryBorderColor: "#3fb68b", lineColor: "#7d8794", clusterBkg: "#8b949e1f", clusterBorder: "#8b949e80", titleColor: "#737d88", edgeLabelBackground: "#303a46"}
-  themeCSS: ".node rect, .cluster rect {rx: 8px; ry: 8px} .edgeLabel rect, .edgeLabel .background {opacity: 1; fill: #303a46; rx: 5px} .edgeLabel text, .edgeLabel tspan {fill: #e6edf3; font-size: 14px} .cluster-label text, .cluster-label tspan {font-weight: 600} .cluster[id$=-WS] .cluster-label {translate: -43px 0} .cluster[id$=-SRV] .cluster-label {translate: -301px 0}"
----
-flowchart TB
-    subgraph SRV [Print server]
-        Q["Shared printer queues"]
-        PT["Publish task<br/>every 30 min"] --> M["queues.json"]
-        M --- SH[("Package share<br/>read-only")]
-        C["client payload<br/>+ driver packages"] --- SH
-    end
-    subgraph WS [Each workstation]
-        RT["Reconcile task<br/>logon + every 10 h"] --> R["reconcile.ps1"]
-    end
-    R -- "reads manifest" --> SH
-    R -- "add / remove<br/>connections" --> Q
-```
+<p align="center">
+  <img src="docs/images/how-it-works.png" alt="On the print server, a task publishes the list of printers every 30 minutes. On each workstation, a task reads that list at logon and every 10 hours, then adds and removes printer connections." width="100%">
+</p>
 
 The join command copies the client files from the share to a temp folder and runs `setup.ps1` once:
 
-```mermaid
----
-config:
-  look: classic
-  theme: base
-  sequence: {diagramMarginX: 24, diagramMarginY: 18, actorMargin: 50, width: 170, height: 52, messageMargin: 30, wrap: false, mirrorActors: false, useMaxWidth: true}
-  themeVariables: {fontSize: "15px", actorBkg: "#1b2733", actorBorder: "#3fb68b", actorTextColor: "#e6edf3", actorLineColor: "#7d8794", signalColor: "#7d8794", signalTextColor: "#e6edf3", labelBoxBkgColor: "#303a46", labelBoxBorderColor: "#4b5866", labelTextColor: "#e6edf3", loopTextColor: "#e6edf3", noteBkgColor: "#303a46", noteBorderColor: "#4b5866", noteTextColor: "#e6edf3"}
-  themeCSS: ".actor {rx: 8px; ry: 8px} .rect {rx: 8px; ry: 8px} .loopLine {stroke: #7d8794} .messageText {paint-order: stroke; stroke: #1b2733; stroke-width: 6px; stroke-linejoin: round}"
----
-sequenceDiagram
-    participant A as Admin (or RMM)
-    participant W as Workstation
-    participant S as Print server
-    rect rgb(27, 39, 51)
-        A->>W: paste the join command<br/>(elevated)
-        W->>S: net use with the share account
-        S-->>W: client payload<br/>(setup, reconcile, config)
-        W->>W: setup.ps1: Point and Print trust,<br/>driver packages, reconcile task
-        W->>W: first reconcile fires
-        loop logon + every 10 h, per user
-            W->>S: read queues.json
-            W->>W: add / remove / dedupe connections
-        end
-    end
-```
+<p align="center">
+  <img src="docs/images/join-command.png" alt="The join command fetches the client files from the print server and runs setup, which adds the trust, the drivers, and the task that keeps the printers in line from then on." width="100%">
+</p>
 
 **Queues come from a list.** The server publishes `queues.json` into the share, and the clients read that. Parsing the output of `net view` depends on the language of Windows, so it's only the fallback.
 

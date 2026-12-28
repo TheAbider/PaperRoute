@@ -1,0 +1,12 @@
+flowchart TB
+    subgraph SRV [Print server]
+        Q["Shared printer queues"]
+        PT["Publish task<br/>every 30 min"] --> M["queues.json"]
+        M --- SH[("Package share<br/>read-only")]
+        C["client payload<br/>+ driver packages"] --- SH
+    end
+    subgraph WS [Each workstation]
+        RT["Reconcile task<br/>logon + every 10 h"] --> R["reconcile.ps1"]
+    end
+    R -- "reads manifest" --> SH
+    R -- "add / remove<br/>connections" --> Q
