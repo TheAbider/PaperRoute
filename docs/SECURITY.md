@@ -1,8 +1,7 @@
 # Security model
 
-Read this before deploying. PaperRoute makes two deliberate security trades
-to work on networks with no directory, and you should know exactly what they
-are and what fences sit around them.
+Read this before deploying. PaperRoute makes two security trades to work on
+networks with no directory. This page explains them and what limits them.
 
 ## The two trades
 

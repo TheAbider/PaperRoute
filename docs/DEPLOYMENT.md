@@ -1,14 +1,13 @@
 # Deploying PaperRoute to your workstations
 
-This is the "just tell me what to type" guide. Three ways to get printers onto
-every machine, fastest first. Pick one. You do not need a domain, an RMM, or
-any paid tool for any of them.
+Three ways to get the printers onto every PC. None of them needs a domain, an
+RMM, or a paid tool.
 
 If you have not set up the server yet, do that first: the
 [README setup](../README.md#setup) takes about five minutes. Everything
 below assumes `\\SERVER\PaperRoute` exists and your printers are shared.
 
-- [The 30-second version](#the-30-second-version)
+- [In short](#in-short)
 - [Option A: the console (point and click)](#option-a-the-console-point-and-click)
 - [Option B: paste one command on each PC](#option-b-paste-one-command-on-each-pc)
 - [Option C: push to the whole network at once](#option-c-push-to-the-whole-network-at-once)
@@ -19,28 +18,26 @@ below assumes `\\SERVER\PaperRoute` exists and your printers are shared.
 
 ---
 
-## The 30-second version
+## In short
 
 On the server, open **PaperRoute Console**, go to **Deploy to workstations**,
 type your network like `10.0.0.0/24`, click **Discover**, enter a local admin
 username and password that works on those machines, and click **Deploy to
-targets**. Watch the grid go green. Done.
+targets**.
 
-Prefer the command line? On the server:
+Or from the command line, on the server:
 
 ```powershell
 $cred = Get-Credential                                    # local admin on the PCs
 .\server\Deploy-Workstations.ps1 -Subnet 10.0.0.0/24 -Credential $cred
 ```
 
-The rest of this page explains each path and what to do when a machine is
-stubborn.
+The rest of this page explains each way, and what to do when a machine will not
+take it.
 
 ---
 
 ## Option A: the console (point and click)
-
-Best if you like a UI or you are doing this once.
 
 ![PaperRoute Console - Deploy tab](images/console-deploy.png)
 
@@ -59,14 +56,13 @@ Best if you like a UI or you are doing this once.
    **Failed**, **Unreachable**, **Timeout**, or **Unknown** (the join ran but
    the result could not be confirmed), with the reason next to it.
 
-That is the entire rollout. Printers appear for every user of each machine at
-their next sign-in and stay in sync forever after.
+The printers appear at each user's next sign-in and stay in sync from then on.
 
 ---
 
 ## Option B: paste one command on each PC
 
-Best for a handful of machines, or when you are already remoted into them.
+For a handful of machines, or when you are already remoted into them.
 
 The server installer prints a one-line join command and saves it to
 `JOIN-COMMAND.txt` in the share. It looks like this (your IP, share, and
@@ -77,17 +73,15 @@ $s='\\10.0.0.28\PaperRoute'; $t=Join-Path $env:TEMP 'PaperRouteSetup'; net use $
 ```
 
 On each workstation, open an **elevated** PowerShell (right-click, Run as
-administrator) and paste it. It prints one status line and you are done. That
-same line is exactly what every other method runs under the hood.
+administrator) and paste it. It prints one status line. The other options run
+this same line.
 
 ---
 
 ## Option C: push to the whole network at once
 
-Best for real rollouts. This is authenticated, agentless deployment: you hand
-PaperRoute a local admin credential, it finds the machines, and it runs the
-join on each one for you. No agent is installed and nothing persists beyond the
-normal PaperRoute client.
+You give PaperRoute a local admin login. It finds the machines and runs the join
+on each one. Nothing stays behind except the normal PaperRoute client.
 
 > **Only deploy to machines you are authorized to administer.** This is a
 > management tool, the same category as PDQ Deploy, PsExec, or a login script.
@@ -140,10 +134,8 @@ tries them in order and uses whichever works.
 Force one with `-Method WinRM` or `-Method WMI` if you know what your fleet
 allows.
 
-**Reality check for bare workgroups:** a freshly imaged Windows 10/11 machine
-has *no* remote management enabled by default, so neither method can reach it
-until you turn one on. That is not a PaperRoute limitation, it is Windows. If
-your machines are truly untouched, the honest fastest path is
+**Fresh Windows installs:** Windows 10 and 11 have remote management turned off,
+so neither method can reach a new machine until you turn one on. For those, use
 [Option B](#option-b-paste-one-command-on-each-pc) during imaging, your
 [existing RMM](#pushing-through-an-rmm-you-already-own), or enabling WinRM once
 as part of your build. To enable WinRM on a machine you are standing at:
@@ -159,7 +151,7 @@ Once a machine has WinRM (or remote WMI), Option C reaches it from then on.
 ## Pushing through an RMM you already own
 
 If you have a tool that runs a script on your endpoints, you do not need
-PaperRoute's push at all. Run the join command as **SYSTEM** or a local admin.
+PaperRoute's push. Run the join command as **SYSTEM** or a local admin.
 Copy the exact line from `JOIN-COMMAND.txt`.
 
 **NinjaOne / Datto / ConnectWise / Atera / Action1 / Syncro**: paste the join
@@ -176,14 +168,9 @@ run as system. Paste the join command.
 **A plain scheduled task or login script**: point it at a `.ps1` containing the
 join command. It self-cleans each run.
 
-Every one of these does the same thing the built-in push does: run one join
-line, elevated, once per machine.
-
 ---
 
 ## What a client actually ends up with
-
-So you know exactly what you are rolling out:
 
 - A machine-wide policy that trusts **only your print server** for driver
   installs (Point and Print, scoped - see [SECURITY.md](SECURITY.md)).
@@ -192,8 +179,7 @@ So you know exactly what you are rolling out:
 - The files under `C:\ProgramData\PaperRoute` (locked to admin-write).
 - Any custom driver packages you exported, pre-installed.
 
-No service, no background agent beyond that one scheduled task, no network
-calls except to your print server.
+There is no service, and it only talks to your print server.
 
 ---
 

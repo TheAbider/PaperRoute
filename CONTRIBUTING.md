@@ -1,7 +1,6 @@
 # Contributing to PaperRoute
 
-Thanks for looking. PaperRoute exists to make no-domain print deployment
-painless, and fixes or ideas from people who run these networks are welcome.
+Fixes and ideas from people who run networks without a domain are welcome.
 
 ## Ground rules
 

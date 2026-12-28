@@ -1,8 +1,7 @@
 # PaperRoute Console
 
-A graphical front end for everything PaperRoute does. It drives the same audited
-scripts the command line uses, so anything you can click, you can also script,
-and vice versa. Nothing the console does is hidden from the `.ps1` files.
+A window for everything PaperRoute does. It runs the same scripts as the command
+line, so anything you can click, you can also script.
 
 ![PaperRoute Console - Dashboard](images/console-dashboard.png)
 
@@ -29,15 +28,13 @@ elevated).
 
 ## What each tab does
 
-**Dashboard**: the live state of the server at a glance: identity, whether the
-package share is up, the share account exists, the firewall rules are on, the
+**Dashboard**: the state of the server: its name, whether the package share is up, the share account exists, the firewall rules are on, the
 publish task is registered, how many queues are shared, and when the manifest
-was last published. Green dot good, red dot needs attention. **Refresh** re-reads
-everything. Below the quick-action cards, the one-line **join command** is shown
+was last published. A red dot needs attention. **Refresh** re-reads everything. Below the quick-action cards, the one-line **join command** is shown
 with a **Copy** button, so you can grab it for a workstation or your RMM without
 opening the share.
 
-**Health check**: a read-only doctor. **Run check** verifies every moving part
+**Health check**: changes nothing. **Run check** looks at every part
 (share, permissions, account, firewall, services, publish task, manifest
 freshness, static IP, join command) and shows each as a color-coded OK / WARN /
 FAIL row with a plain-language reason and an overall banner. **Save HTML report**
@@ -85,8 +82,6 @@ only network calls the console makes are to your own print server and, for updat
 checks, to GitHub.
 
 ## Building the EXE yourself
-
-If you would rather compile it than trust a download:
 
 ```powershell
 Install-Module ps2exe -Scope CurrentUser      # once
