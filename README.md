@@ -1,178 +1,111 @@
-<p align="center">
-  <img src=".github/assets/banner.png" alt="PaperRoute" width="100%">
-</p>
-<p align="center">
-  <strong>Every printer on every doorstep. No domain needed.</strong>
-</p>
-<p align="center">
-  One script sets up the print server, one pasted command connects each workstation, and the printers stay in sync from then on.
-</p>
-<p align="center">
-  <a href="#features">Features</a> &bull;
-  <a href="#quick-start">Quick Start</a> &bull;
-  <a href="#how-it-works">How It Works</a> &bull;
-  <a href="#configuration">Configuration</a> &bull;
-  <a href="#day-to-day">Day to Day</a> &bull;
-  <a href="#security">Security</a> &bull;
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
-<p align="center">
-  <a href="https://github.com/TheAbider/PaperRoute/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/TheAbider/PaperRoute/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/TheAbider/PaperRoute/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/TheAbider/PaperRoute?color=6f42c1"></a>
-  <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell&logoColor=white">
-  <img alt="Windows 10, 11 and Server 2016+" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078D4?logo=windows&logoColor=white">
-  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green">
-</p>
+# PaperRoute
 
----
+Print server setup for Windows networks without a domain. One script sets up the server, and one pasted command per PC connects it. After that, each PC keeps its printers in sync with the server.
 
-Windows print deployment assumes Active Directory. Plenty of real networks have no domain and never will: small clinics, shops, satellite offices, machines that a vendor or a policy keeps out of AD. Printing there means walking from machine to machine and adding printers by hand, then doing the walk again every time a queue is added or renamed, or the server is replaced.
+Windows expects Active Directory for this. Without it you end up adding printers by hand on every PC, and again when a queue is renamed or the server gets replaced. PaperRoute grew out of a real deployment where the print server couldn't join a domain.
 
-PaperRoute replaces the walk. Like a paper route, it delivers the printers to every doorstep on a schedule, whether or not anyone remembered to ask. It grew out of a real deployment where the print server couldn't join a domain. Run it from scripts or from a graphical console.
+The server publishes its list of printers to a share every 30 minutes. Each PC reads that list at logon and every 10 hours, adds what's new, and removes what's gone. If the server can't be reached or the list is empty, nothing changes.
+
+You can do everything from scripts, or from a console that runs the same scripts:
 
 ![The PaperRoute console, showing the state of the print server](docs/images/console-dashboard.png)
 
-## Features
-
-**Server installer.** Automates the whole host setup: a package share, a read-only account for clients, share and NTFS permissions, firewall rules (never on Public profiles), a task that publishes the queue list, and a one-line join command for your workstations.
-
-**Client setup.** Runs once per workstation, elevated or as SYSTEM through any RMM. It trusts your print server and no other, installs the drivers Windows won't deliver by itself, and registers the task that keeps the printers in sync.
-
-**Always in sync.** At logon and every few hours, each user's machine adds new queues, removes the ones you dropped, cleans up duplicates, and forgets retired servers. If the server can't be reached or reports zero queues, nothing changes.
-
-**Fleet deployment.** Pushes the client to every workstation you administer, over WinRM or WMI. Discover a subnet and watch each host go green. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-**Awkward drivers.** Exports the ones Point and Print refuses to deliver: unsigned, custom raster, or old Type 3 drivers with no INF package.
-
-**A console, if you want one.** `PaperRouteConsole.exe` is a single file that does all of this with buttons, shows the server's health, and updates itself from GitHub releases. It runs the same scripts, so nothing is hidden. See [docs/CONSOLE.md](docs/CONSOLE.md).
-
-**Nothing to install first.** Everything runs on Windows PowerShell 5.1, which every Windows 10 and 11 machine already has. No domain, no cloud, no agents beyond two scheduled tasks, and uninstallers for both ends.
-
-## Quick Start
+## Setup
 
 | Where | Needs |
 | --- | --- |
 | Server | Windows 10/11 or Server 2016+, a static IP or DHCP reservation, local admin to install |
-| Clients | Windows 10/11, local admin (or SYSTEM via RMM) for the one-time join |
-| Network | Clients can reach the server over SMB (TCP 445) and RPC for printing |
+| PCs | Windows 10/11, and local admin (or SYSTEM through an RMM) for the one-time join |
+| Network | PCs can reach the server over SMB (TCP 445) and RPC |
 
-There are two ways to set up the server. Both end in the same place.
+There's nothing to install first. It all runs on the PowerShell 5.1 that comes with Windows.
 
-### With the Console
+### With the console
 
-1. Install your printers and share each queue.
-2. Download **PaperRouteConsole.exe** from [Releases](https://github.com/TheAbider/PaperRoute/releases) and run it. It's a single file, so it runs from anywhere.
+1. Install your printers on the server and share each queue.
+2. Download **PaperRouteConsole.exe** from [Releases](https://github.com/TheAbider/PaperRoute/releases) and run it.
 3. Open **Settings**, fill in what you want (everything is optional), and click **Save**.
-4. Open **Setup** and click **Preview (dry run)** to see the plan, then **Install / repair**.
-5. Open **Deploy to workstations** to push it to your fleet.
+4. Open **Setup**, look at **Preview (dry run)** if you like, then click **Install / repair**.
+5. Open **Deploy to workstations** to push it to your PCs, or paste the join command on each one.
 
-### With Scripts
+### With scripts
 
-On the machine that will be the print server:
-
-1. Install the printers and share each queue (Printer properties, Sharing tab, or `Set-Printer -Name 'X' -Shared $true -ShareName 'X'`).
-2. Get this repo onto the machine: clone it or download a release zip.
-3. Create your config:
-
-   ```powershell
-   Copy-Item .\paperroute.config.example.json .\paperroute.config.json
-   notepad .\paperroute.config.json    # every field is optional; blank = sensible default
-   ```
-
-4. From an elevated PowerShell prompt:
+1. Install your printers on the server and share each queue.
+2. Get this repo onto the server: clone it or download a release zip.
+3. Copy `paperroute.config.example.json` to `paperroute.config.json` and change what you need. Every field is optional.
+4. Run this as administrator. Add `-DryRun` to see what it would change.
 
    ```powershell
    .\server\Install-PaperRouteServer.ps1
    ```
 
-   Add `-DryRun` first if you want to see every planned change before it happens.
+It prints a join command and saves it as `JOIN-COMMAND.txt` in the share. Paste it into an administrator PowerShell on each PC, or run it as SYSTEM through your RMM. The printers show up for every user of that PC at the next logon.
 
-The installer prints a one-line join command and saves it to `JOIN-COMMAND.txt` in the share. Paste it into an elevated PowerShell prompt on each workstation or push it as a SYSTEM job from your RMM. That's the whole client rollout. The printers appear for every user of the machine at the next logon.
-
-### To Every Workstation at Once
-
-Once the server is up, push the client to your whole network from the server, or do the same from the console's **Deploy** tab:
+To push it to a whole subnet from the server instead:
 
 ```powershell
-$cred = Get-Credential                                    # local admin on the PCs
+$cred = Get-Credential    # local admin on the PCs
 .\server\Deploy-Workstations.ps1 -Subnet 10.0.0.0/24 -Credential $cred
 ```
 
-## How It Works
-
-<p align="center">
-  <img src="docs/images/how-it-works.png" alt="On the print server, a task publishes the list of printers every 30 minutes. On each workstation, a task reads that list at logon and every 10 hours, then adds and removes printer connections." width="100%">
-</p>
-
-The join command copies the client files from the share to a temp folder and runs `setup.ps1` once:
-
-<p align="center">
-  <img src="docs/images/join-command.png" alt="The join command fetches the client files from the print server and runs setup, which adds the trust, the drivers, and the task that keeps the printers in line from then on." width="100%">
-</p>
-
-**Queues come from a list.** The server publishes `queues.json` into the share, and the clients read that. Parsing the output of `net view` depends on the language of Windows, so it's only the fallback.
-
-**It fails safe.** Server unreachable, share gone, or an empty queue list: all of them mean no changes and a line in the log, never a machine with its printers stripped.
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has more ways to roll it out.
 
 ## Configuration
 
-All of `paperroute.config.json`. You can leave out any field or leave it blank. (A config named `defaults.json` from an earlier version is still read.)
+Everything in `paperroute.config.json`:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `serverName` | this machine's name | NetBIOS/DNS name clients use first |
-| `serverIp` | auto-detected | Fallback when the name does not resolve; used for the initial fetch |
-| `shareName` | `PaperRoute` | Package share name |
-| `shareUser` | `paperroute` | Local account clients authenticate with (created for you) |
-| `sharePassword` | generated | Password for that account; leave blank to get a strong generated one |
-| `stagingPath` | `C:\PaperRoute` | Folder that backs the share |
-| `reconcileEveryHours` | `10` | Client sync interval (plus every logon) |
-| `publishEveryMinutes` | `30` | How often the server republishes `queues.json` |
-| `retiredServers` | `[]` | Old print server names whose connections clients should purge |
-| `defaultPrinter.preferPattern` | empty (off) | Regex; first matching printer becomes default when the rule fires |
-| `defaultPrinter.avoidPattern` | PDF/XPS/OneNote/Fax | Regex; a default matching this triggers the rule |
+| `serverName` | this machine's name | The name PCs try first |
+| `serverIp` | detected | Used when the name doesn't resolve, and for the first download |
+| `shareName` | `PaperRoute` | Name of the share |
+| `shareUser` | `paperroute` | Local account the PCs sign in with (created for you) |
+| `sharePassword` | generated | Password for that account |
+| `stagingPath` | `C:\PaperRoute` | Folder behind the share |
+| `reconcileEveryHours` | `10` | How often PCs sync, besides every logon |
+| `publishEveryMinutes` | `30` | How often the server publishes `queues.json` |
+| `retiredServers` | `[]` | Old print servers whose printers should be removed from the PCs |
+| `defaultPrinter.preferPattern` | empty (off) | Regex. The first printer that matches becomes the default when the current one is missing, retired, or matches `avoidPattern` |
+| `defaultPrinter.avoidPattern` | PDF/XPS/OneNote/Fax | Regex. Printers that shouldn't be the default |
 
-**Changing it later.** Edit `paperroute.config.json` and rerun the installer, which updates everything in place. Changes to the queues reach the clients by themselves. Every other field a client uses (`serverName`, `serverIp`, `shareName`, `shareUser`, `sharePassword`, `reconcileEveryHours`, `retiredServers`, `defaultPrinter.*`) was copied when it joined, so rerun the join command on the workstations after changing one of those. If the server's name or IP changed, the installer adds the old one to `retiredServers`, so rejoined clients clean up after themselves.
+After a change, run the installer again. PCs get printer changes by themselves, but the other settings are copied when a PC joins, so run the join command again if you change one of those. If the server's name or IP changed, the installer puts the old one into `retiredServers` for you.
 
-**Custom driver packages.** Most drivers need nothing, because Point and Print delivers them on first connect. For the ones Windows refuses to ship that way (unsigned, custom raster, or bare Type 3), export a package on the server:
+**Drivers.** Most drivers reach the PCs through Point and Print. For the ones Windows won't deliver that way (unsigned, custom raster, or old Type 3 drivers), export a package on the server and run the join command again on the PCs that need it:
 
 ```powershell
 .\server\Export-DriverPackage.ps1 -DriverName 'Some Custom Raster Printer'
 ```
 
-A driver with an INF in the driver store becomes an `inf` package that clients install with `pnputil`. A driver without one (or with `-Raw`) becomes a `raw` package: the driver files plus a registry export, which the client setup replays while the spooler is stopped. Raw mode is blunt, but it moves drivers that never had an installable package. It only supports Type 3. Packages are installed during client setup, so rerun the join command on machines that need a new one.
+If the driver has an INF, PCs install it with `pnputil`. If it doesn't, or you add `-Raw`, the package holds the driver files and a registry export. That only works for Type 3 drivers.
 
-**Retiring an old print server.** Put its name in `retiredServers`, for example `"retiredServers": ["OLDPRINTSRV"]`. Every sync removes the connections that point to it, so you can switch the old box off without a cleanup tour.
-
-**Default printer.** Off unless you set `preferPattern`. When the current default is missing, points to a retired server, or matches `avoidPattern` (fresh installs of Windows default to Microsoft Print to PDF), the first printer that matches `preferPattern` becomes the default. It never overrides a real printer somebody picked. Windows can also change the default by itself ("Let Windows manage my default printer"): see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
-
-## Day to Day
+## Everyday tasks
 
 | Task | How |
 | --- | --- |
-| Check that the server is healthy | `.\server\Test-PaperRoute.ps1` (or the console's Health tab) |
-| Add or rename a shared printer | Share it on the server. The publish task picks it up, and clients follow on their next sync |
-| Make a client sync now | `Start-ScheduledTask -TaskName 'PaperRoute Reconcile'` |
-| See what a client did | `%LOCALAPPDATA%\PaperRoute\last.log` (per user) |
-| Publish the queue list now | `.\server\Publish-Queues.ps1` on the server |
-| Change the share password | `.\server\Install-PaperRouteServer.ps1 -RotatePassword`, then rerun the join command on every client. Until then they can't print or sync |
-| Remove a client | `powershell -ExecutionPolicy Bypass -File C:\ProgramData\PaperRoute\uninstall.ps1` (elevated) |
-| Remove the server | `.\server\Uninstall-PaperRouteServer.ps1 [-RemoveUser] [-RemoveFiles]` |
+| Check the server | `.\server\Test-PaperRoute.ps1`, or the console's Health tab |
+| Add or rename a printer | Share it on the server. The PCs follow on their next sync |
+| Sync a PC now | `Start-ScheduledTask -TaskName 'PaperRoute Reconcile'` |
+| See what a PC did | `%LOCALAPPDATA%\PaperRoute\last.log` (per user) |
+| Publish the list now | `.\server\Publish-Queues.ps1` on the server |
+| Change the share password | `.\server\Install-PaperRouteServer.ps1 -RotatePassword`, then run the join command on every PC. Until then they can't print or sync |
+| Remove it from a PC | `powershell -ExecutionPolicy Bypass -File C:\ProgramData\PaperRoute\uninstall.ps1` (as administrator) |
+| Remove it from the server | `.\server\Uninstall-PaperRouteServer.ps1 [-RemoveUser] [-RemoveFiles]` |
 
 ## Security
 
-A workgroup has no machine identities, so clients sign in to the print server with one shared account whose password is deliberately treated as low-value. The account is in no groups and can read one folder of things every client is meant to read. It's also the identity the workstations print with, which is exactly why it stays unprivileged. Standard users may install printer drivers, but only from one server: yours.
+Without a domain, the PCs sign in to the print server with one shared account, and its password is stored on every PC. The account isn't in any group and can only read the share. Don't use that password anywhere else.
 
-Read [docs/SECURITY.md](docs/SECURITY.md) before you deploy. It covers the threat model, what each Point and Print policy does, and the part that's up to you: keep the print server patched, and don't use that password anywhere else.
+The PCs also let standard users install printer drivers, but only from your print server. So keep that server patched.
 
-## More Docs
+Read [docs/SECURITY.md](docs/SECURITY.md) before you roll this out.
 
-- [Deployment](docs/DEPLOYMENT.md): the "just tell me what to type" guide, RMM snippets, and the fleet deployer
-- [Console](docs/CONSOLE.md): the graphical console, tab by tab
-- [Architecture](docs/ARCHITECTURE.md): every file, every task, and why the design is the way it is
-- [Security](docs/SECURITY.md): threat model and hardening notes
-- [Troubleshooting](docs/TROUBLESHOOTING.md): logs, common failures, and fixes
+## Docs
 
-## License
+- [Deployment](docs/DEPLOYMENT.md): every way to get it onto the PCs, with RMM examples
+- [Console](docs/CONSOLE.md): what each tab does
+- [Architecture](docs/ARCHITECTURE.md): the files, the scheduled tasks, and why it's built this way
+- [Security](docs/SECURITY.md): the threat model and hardening
+- [Troubleshooting](docs/TROUBLESHOOTING.md): logs and common problems
+- [Changelog](CHANGELOG.md)
 
-MIT. See [LICENSE](LICENSE).
+MIT license.
