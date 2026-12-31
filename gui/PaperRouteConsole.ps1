@@ -444,6 +444,7 @@ $xaml = @'
     <Style x:Key="Sub" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="Margin" Value="0,0,0,18"/>
     </Style>
     <Style x:Key="SectionLabel" TargetType="TextBlock">
@@ -543,7 +544,7 @@ $xaml = @'
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8">
-              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" Margin="{TemplateBinding Padding}"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#5F9BF7"/></Trigger>
@@ -561,7 +562,7 @@ $xaml = @'
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{StaticResource Border}" BorderThickness="1">
-              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" Margin="{TemplateBinding Padding}"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2E3446"/></Trigger>
@@ -606,6 +607,60 @@ $xaml = @'
       <Setter Property="Margin" Value="0,10,0,3"/>
     </Style>
 
+    <Style x:Key="ScrollThumb" TargetType="Thumb">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb"><Border Background="#3A4257" CornerRadius="4" Margin="2"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ScrollPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="12"/>
+      <Setter Property="MinWidth" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="12"/>
+          <Setter Property="MinHeight" Value="12"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Grid Background="Transparent">
+                  <Track x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
+                    <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                    <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>
+                  </Track>
+                </Grid>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
     <Style TargetType="DataGrid">
       <Setter Property="Background" Value="{StaticResource Card}"/>
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
@@ -629,6 +684,15 @@ $xaml = @'
     <Style TargetType="DataGridCell">
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="8,0,8,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
           <Setter Property="Background" Value="#2B3550"/>
@@ -756,7 +820,7 @@ $xaml = @'
           </StackPanel>
         </Grid>
 
-        <UniformGrid Grid.Row="1" Columns="3">
+        <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,-14,0">
           <Border Style="{StaticResource Tile}">
             <StackPanel>
               <TextBlock Style="{StaticResource SectionLabel}" Text="SERVER"/>
@@ -799,11 +863,11 @@ $xaml = @'
 
         <TextBlock Grid.Row="2" Style="{StaticResource SectionLabel}" Text="QUICK ACTIONS" Margin="0,6,0,12"/>
         <StackPanel Grid.Row="3">
-          <UniformGrid Columns="4">
+          <UniformGrid Columns="4" Margin="0,0,-14,0">
             <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
             <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
             <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-            <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}" Margin="0"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+            <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
           </UniformGrid>
           <Border Style="{StaticResource CardBox}" Padding="18,15,18,16" Margin="0,18,0,0">
             <StackPanel>
@@ -811,7 +875,7 @@ $xaml = @'
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="ONE-LINE JOIN COMMAND" VerticalAlignment="Center"/>
                 <Button DockPanel.Dock="Right" x:Name="BtnCopyJoin" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Copy" VerticalAlignment="Center"/></StackPanel></Button>
               </DockPanel>
-              <TextBox x:Name="TxtJoinCmd" IsReadOnly="True" Background="#0B0D12" Foreground="#C7D0DC" FontFamily="Consolas" FontSize="11.5" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="10" Margin="0,11,0,0" TextWrapping="Wrap" Height="60" VerticalScrollBarVisibility="Auto" Text="Run Setup to generate the join command."/>
+              <TextBox x:Name="TxtJoinCmd" IsReadOnly="True" Background="#0B0D12" Foreground="#C7D0DC" FontFamily="Consolas" FontSize="11.5" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="10" Margin="0,11,0,0" TextWrapping="Wrap" Height="63" VerticalScrollBarVisibility="Auto" Text="Run Setup to generate the join command."/>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -824,7 +888,7 @@ $xaml = @'
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel Grid.Column="0">
             <TextBlock Style="{StaticResource H1}" Text="Health check"/>
-            <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Read-only. Checks every moving part of the server and tells you what is wrong in plain language."/>
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Read-only. Checks every part of the server and says in plain words what's wrong."/>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
             <Button x:Name="BtnHealthRun" Style="{StaticResource Primary}"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Run check" VerticalAlignment="Center"/></StackPanel></Button>

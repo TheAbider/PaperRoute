@@ -25,7 +25,8 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
 
 # Every script parses under the 5.1 engine
 Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
-    $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e)
+    $e = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e)
     if ($e.Count) { $_.Name; $e }
 }
 

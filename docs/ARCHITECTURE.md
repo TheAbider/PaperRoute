@@ -25,13 +25,14 @@ folder on each workstation.
 **Console over scripts.** `gui/PaperRouteConsole.ps1` gathers read-only status
 in process (fast `Get-*` probes) but shells the heavy actions out to the
 `server/*.ps1` scripts and streams their output: install, publish, driver
-export, health check, and uninstall all run through the vetted scripts. Three
-things run in process rather than through a script: fleet deployment (by
-dot-sourcing `Deploy-Workstations.ps1` in a background runspace so it can pass a
+export, and uninstall. Four things run in process rather than as a script of
+their own: the health check (it loads `Test-PaperRoute.ps1` into a background
+runspace and draws the results as rows), fleet deployment (by dot-sourcing
+`Deploy-Workstations.ps1` in a background runspace so it can pass a
 `PSCredential` object without putting a password on a command line), printer
-share/unshare (a single `Set-Printer` call, the same one-liner the README
-documents), and saving settings (an atomic write of the config file). The
-result: one implementation per heavy action, whether you click or type.
+share/unshare (a single `Set-Printer` call), and saving settings (an atomic
+write of the config file). The result: one implementation per heavy action,
+whether you click or type.
 
 ## Data flow
 

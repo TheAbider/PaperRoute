@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+- Console: the words on the buttons have room on both sides again, long
+  explanations wrap instead of running out of the window, the tables line up
+  with their headings, and the scroll bars are dark like the rest.
+
 ## 1.1.3 (2026-07-17)
 
 - **Fix: the standalone EXE now works from any folder.** It used to look for
