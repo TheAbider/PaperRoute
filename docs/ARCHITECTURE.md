@@ -35,33 +35,12 @@ result: one implementation per heavy action, whether you click or type.
 
 ## Data flow
 
-```mermaid
----
-config:
-  look: classic
-  theme: base
-  htmlLabels: false
-  flowchart: {wrappingWidth: 900, padding: 16, diagramPadding: 10, nodeSpacing: 30, rankSpacing: 42}
-  themeVariables: {primaryColor: "#1b2733", primaryTextColor: "#e6edf3", primaryBorderColor: "#3fb68b", lineColor: "#7d8794", clusterBkg: "#8b949e1f", clusterBorder: "#8b949e80", titleColor: "#737d88", edgeLabelBackground: "#303a46"}
-  themeCSS: ".node rect, .cluster rect {rx: 8px; ry: 8px} .edgeLabel rect, .edgeLabel .background {opacity: 1; fill: #303a46; rx: 5px} .edgeLabel text, .edgeLabel tspan {fill: #e6edf3; font-size: 14px} .cluster-label text, .cluster-label tspan {font-weight: 600}"
----
-flowchart TB
-    DJ["paperroute.config.json"] --> INST["Install-PaperRouteServer.ps1"]
-    INST -->|"creates"| ACC["local account,<br/>read-only"]
-    INST -->|"creates"| SH[("package share")]
-    INST -->|"stages"| PAY["client payload<br/>+ config.json"]
-    INST -->|"registers"| PUB["Publish Queues task"]
-    INST -->|"prints"| JOIN["join one-liner"]
-    PUB -->|"every 30 min"| QJ["queues.json"]
-    PAY --- SH
-    QJ --- SH
-    JOIN -->|"pasted on client"| SET["setup.ps1"]
-    SET -->|"writes"| PD[C:\ProgramData\PaperRoute]
-    SET -->|"registers"| RT["Reconcile task"]
-    RT -->|"logon + interval,<br/>per user"| REC["reconcile.ps1"]
-    SH -->|"queues.json"| REC
-    REC -->|"Add-Printer /<br/>Remove-Printer"| CONN["per-user printer<br/>connections"]
-```
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/data-flow-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="images/data-flow-phone.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="images/data-flow-dark.svg">
+  <img alt="On the server, Install-PaperRouteServer.ps1 reads paperroute.config.json, creates the package share and registers the Publish Queues task, which writes queues.json into the share every 30 minutes. It also prints a line to paste on each computer. There setup.ps1 writes to C:\ProgramData\PaperRoute and registers the Reconcile task. At logon and every few hours that starts reconcile.ps1 as each user, which reads queues.json from the share and adds or removes the user's printer connections." src="images/data-flow.svg">
+</picture>
 
 ## State on each machine
 

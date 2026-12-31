@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="470" viewBox="0 0 720 470" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" role="img"><title>On the server, Install-PaperRouteServer.ps1 reads paperroute.config.json, creates the package share and registers the Publish Queues task, which writes queues.json into the share every 30 minutes. It also prints a line to paste on each computer. There setup.ps1 writes to C:\ProgramData\PaperRoute and registers the Reconcile task. At logon and every few hours that starts reconcile.ps1 as each user, which reads queues.json from the share and adds or removes the user's printer connections.</title>
+<rect x="0.5" y="1" width="310" height="377" rx="12" fill="#f6f8fa" stroke="#d1d9e0"/>
+<rect x="409.5" y="77" width="310" height="392" rx="12" fill="#f6f8fa" stroke="#d1d9e0"/>
+<path d="M168 79L168 116" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M168 163L168 200" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M168 263L168 300" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M40 142L30 142Q22 142 22 150L22 327.5Q22 334 28.5 334L35 334" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M564.5 171L564.5 208" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M564.5 271L564.5 308" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M564.5 371L564.5 408" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M296 142L418 142" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<path d="M296 342L418 342" fill="none" stroke="#818b98" stroke-width="1.5"/>
+<rect x="40" y="37" width="256" height="42" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="168" y="63" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">paperroute.config.json</text>
+<rect x="40" y="121" width="256" height="42" rx="8" fill="#ddf4ff" stroke="#54aeff"/>
+<text x="168" y="147" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">Install-PaperRouteServer.ps1</text>
+<rect x="40" y="205" width="256" height="58" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="168" y="230" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">Publish Queues task</text>
+<text x="168" y="248" font-size="13" text-anchor="middle" fill="#59636e">every 30 minutes</text>
+<rect x="40" y="305" width="256" height="58" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="168" y="330" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">The package share</text>
+<text x="168" y="348" font-size="13" text-anchor="middle" fill="#59636e">client files, config.json, queues.json</text>
+<path d="M168 121L163.8 113L172.2 113Z" fill="#818b98"/>
+<path d="M168 205L163.8 197L172.2 197Z" fill="#818b98"/>
+<text x="180" y="187" font-size="13" fill="#59636e">registers</text>
+<path d="M168 305L163.8 297L172.2 297Z" fill="#818b98"/>
+<text x="180" y="287" font-size="13" fill="#59636e">writes queues.json</text>
+<path d="M40 334L32 338.2L32 329.8Z" fill="#818b98"/>
+<text x="16.5" y="24" font-size="13" font-weight="600" fill="#59636e">On the server</text>
+<rect x="423" y="113" width="283" height="58" rx="8" fill="#ddf4ff" stroke="#54aeff"/>
+<text x="564.5" y="138" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">setup.ps1</text>
+<text x="564.5" y="156" font-size="13" text-anchor="middle" fill="#59636e">writes to C:\ProgramData\PaperRoute</text>
+<rect x="423" y="213" width="283" height="58" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="564.5" y="238" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">Reconcile task</text>
+<text x="564.5" y="256" font-size="13" text-anchor="middle" fill="#59636e">at logon and every few hours</text>
+<rect x="423" y="313" width="283" height="58" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="564.5" y="338" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">reconcile.ps1</text>
+<text x="564.5" y="356" font-size="13" text-anchor="middle" fill="#59636e">as each user</text>
+<rect x="423" y="413" width="283" height="42" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="564.5" y="439" font-size="15" font-weight="600" text-anchor="middle" fill="#1f2328">The user's printer connections</text>
+<path d="M564.5 213L560.3 205L568.7 205Z" fill="#818b98"/>
+<text x="576.5" y="195" font-size="13" fill="#59636e">registers</text>
+<path d="M564.5 313L560.3 305L568.7 305Z" fill="#818b98"/>
+<text x="576.5" y="295" font-size="13" fill="#59636e">starts</text>
+<path d="M564.5 413L560.3 405L568.7 405Z" fill="#818b98"/>
+<text x="576.5" y="395" font-size="13" fill="#59636e">adds and removes</text>
+<text x="425.5" y="100" font-size="13" font-weight="600" fill="#59636e">On each computer</text>
+<path d="M423 142L415 146.2L415 137.8Z" fill="#818b98"/>
+<text x="360" y="118" font-size="13" text-anchor="middle" fill="#59636e">prints a line</text>
+<text x="360" y="134" font-size="13" text-anchor="middle" fill="#59636e">to paste</text>
+<path d="M423 342L415 346.2L415 337.8Z" fill="#818b98"/>
+<text x="360" y="334" font-size="13" text-anchor="middle" fill="#59636e">queues.json</text>
+</svg>
