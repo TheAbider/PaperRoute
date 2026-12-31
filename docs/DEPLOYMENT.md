@@ -69,7 +69,7 @@ The server installer prints a one-line join command and saves it to
 password will differ):
 
 ```powershell
-$s='\\10.0.0.28\PaperRoute'; $t=Join-Path $env:TEMP 'PaperRouteSetup'; net use $s /user:000-PS1\paperroute 'PASSWORD' 2>&1 | Out-Null; if (Test-Path "$s\client\setup.ps1") { Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue; New-Item $t -ItemType Directory -Force | Out-Null; Copy-Item "$s\client\*" $t -Force; net use $s /delete 2>&1 | Out-Null; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$t\setup.ps1"; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue } else { net use $s /delete 2>&1 | Out-Null; Write-Output "$env:COMPUTERNAME : FAIL cannot reach package share" }
+$s='\\10.0.0.28\PaperRoute'; $t=Join-Path $env:TEMP 'PaperRouteSetup'; net use $s /user:PRINT-01\paperroute 'PASSWORD' 2>&1 | Out-Null; if (Test-Path "$s\client\setup.ps1") { Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue; New-Item $t -ItemType Directory -Force | Out-Null; Copy-Item "$s\client\*" $t -Force; net use $s /delete 2>&1 | Out-Null; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$t\setup.ps1"; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue } else { net use $s /delete 2>&1 | Out-Null; Write-Output "$env:COMPUTERNAME : FAIL cannot reach package share" }
 ```
 
 On each workstation, open an **elevated** PowerShell (right-click, Run as
@@ -116,8 +116,8 @@ You get a per-host result table:
 ```
 ComputerName Status       Method  Detail
 ------------ ------       ------  ------
-10.0.0.41    Deployed     WinRM   000-PS1 : PaperRoute client v1.1.0 ready
-10.0.0.42    Deployed     WinRM   000-PS1 : PaperRoute client v1.1.0 ready
+10.0.0.41    Deployed     WinRM   FRONT-DESK : PaperRoute client v1.1.3 ready. (...)
+10.0.0.42    Deployed     WinRM   OFFICE-2 : PaperRoute client v1.1.3 ready. (...)
 10.0.0.55    Unreachable          No response on TCP 445 or 5985
 ```
 
