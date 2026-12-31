@@ -13,3 +13,4 @@ builds/
 
 *.log
 local/
+.env
