@@ -129,10 +129,13 @@ ComputerName Status       Method  Detail
 PaperRoute reaches each machine one of two ways. On **Auto** (the default) it
 tries them in order and uses whichever works.
 
-| Method | Uses | Needs on the target | Notes |
-| --- | --- | --- | --- |
-| **WinRM** | PowerShell remoting (5985) | WinRM enabled | Best: captures the real result line from each PC. PaperRoute adds the target to your machine's TrustedHosts for the call and removes it after. |
-| **WMI** | `Win32_Process.Create` over DCOM | Remote WMI allowed | Fallback. Launches the join and confirms completion; reads the result back over the admin share if it can. |
+1. WinRM, which is PowerShell remoting on port 5985. It has to be enabled on the
+   target. It's the better one, because it brings back the real result line from
+   each PC. PaperRoute adds the target to your machine's TrustedHosts for the
+   call and removes it after.
+2. WMI, with `Win32_Process.Create` over DCOM. The target has to allow remote
+   WMI. It starts the join, waits until it's done, and reads the result over the
+   admin share if it can.
 
 Force one with `-Method WinRM` or `-Method WMI` if you know what your fleet
 allows.
@@ -202,14 +205,19 @@ or push channel you deployed with.
 
 ## When a machine will not take it
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| `Unreachable` | Machine off, or no remote management open | Turn on WinRM (`Enable-PSRemoting -Force`) or use Option B / your RMM |
-| `Failed - access denied` | The credential is not a local admin there | Use an admin account valid on that machine |
-| `Failed - WMI/DCOM error` | Remote WMI blocked | Try `-Method WinRM`, or deploy that machine manually |
-| `Timeout` | Join is slow (big driver) | Give it a minute and check the machine; it often finishes on its own |
-| `Unknown` | The join launched but its result could not be confirmed (WMI session dropped, or C$ was not reachable to read the result back) | Check the workstation, or rerun with `-Method WinRM` for a confirmed result |
-| Deploys, but no printers for a user | Connections are per-user | They appear at that user's next sign-in; or run the task while they are logged in |
+- `Unreachable`: the machine is off, or no remote management is open. Turn on
+  WinRM (`Enable-PSRemoting -Force`), or use option B or your RMM.
+- `Failed - access denied`: the login isn't a local admin there. Use an admin
+  account that's valid on that machine.
+- `Failed - WMI/DCOM error`: remote WMI is blocked. Try `-Method WinRM`, or
+  deploy that machine by hand.
+- `Timeout`: the join is slow, usually because of a big driver. Give it a minute
+  and check the machine. It often finishes on its own.
+- `Unknown`: the join started, but its result couldn't be confirmed (the WMI
+  session dropped, or `C$` wasn't reachable to read it back). Check the PC, or
+  run it again with `-Method WinRM` for a confirmed result.
+- It deploys, but a user has no printers: connections are per user. They appear
+  at that user's next sign-in, or you run the task while they're signed in.
 
 Deeper diagnostics (logs, the reconcile lifecycle, non-English quirks) live in
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

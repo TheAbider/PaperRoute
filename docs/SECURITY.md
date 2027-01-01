@@ -54,14 +54,17 @@ rights to install a printer driver, even via Point and Print
 this via Group Policy scoped to trusted print servers. PaperRoute sets the
 same policy keys locally:
 
-| Value | Setting | Effect |
-| --- | --- | --- |
-| `Restricted` | `1` | Turns the Point and Print Restrictions policy on; without it the server list is not enforced |
-| `RestrictDriverInstallationToAdministrators` | `0` | Standard users may install Point and Print drivers |
-| `TrustedServers` | `1` | ...only from servers on the list |
-| `ServerList` | `<serverName>;<serverIp>` | The list. Exactly your server, by both names |
-| `NoWarningNoElevationOnInstall` | `1` | No elevation prompt when connecting to a listed server |
-| `UpdatePromptSettings` | `2` | No prompt on driver updates from a listed server |
+- `Restricted` = `1` turns the Point and Print Restrictions policy on. Without
+  it the server list isn't enforced.
+- `RestrictDriverInstallationToAdministrators` = `0` lets standard users install
+  Point and Print drivers.
+- `TrustedServers` = `1` allows that only from servers on the list.
+- `ServerList` = `<serverName>;<serverIp>` is the list: exactly your server, by
+  both names.
+- `NoWarningNoElevationOnInstall` = `1`: no elevation prompt when connecting to
+  a listed server.
+- `UpdatePromptSettings` = `2`: no prompt on driver updates from a listed
+  server.
 
 The net effect: standard users can silently receive drivers **from your
 print server and nowhere else**. The trust boundary this creates is real
