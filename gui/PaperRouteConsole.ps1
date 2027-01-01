@@ -22,7 +22,7 @@ Runs on Windows PowerShell 5.1 (the shipped EXE) and PowerShell 7+.
 param()
 
 $ErrorActionPreference = 'Stop'
-$script:PRVersion = '1.1.3'
+$script:PRVersion = '1.1.4'
 
 # ---------------------------------------------------------- locate ourselves --
 # The build embeds every server\ and client\ script into $PREmbedded (relative

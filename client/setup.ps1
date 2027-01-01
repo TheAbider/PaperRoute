@@ -1,7 +1,7 @@
 ﻿<#
 PaperRoute client setup. Runs once per workstation, elevated (or as SYSTEM
 through your RMM). Normally launched by the join command, which copies this
-folder from the package share to a temp directory and runs it from there.
+folder from the package share to Program Files and runs it from there.
 
   - trusts the print server (and only it) for Point and Print driver installs
   - pre-installs any staged driver packages that Point and Print cannot deliver
@@ -14,7 +14,7 @@ Output is a single status line, so RMM job logs stay readable.
 param()
 
 $ErrorActionPreference = 'Continue'
-$paperRouteVersion = '1.1.3'
+$paperRouteVersion = '1.1.4'
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $winPrincipal = New-Object Security.Principal.WindowsPrincipal($identity)
@@ -66,7 +66,8 @@ try {
             continue
         }
 
-        $stage = Join-Path $env:TEMP ('PaperRouteDriver-' + $pkgDir.Name)
+        # Not the temp folder: as SYSTEM, that's one where everybody may create files.
+        $stage = Join-Path $env:ProgramFiles ('PaperRouteDriver-' + $pkgDir.Name)
         Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
         Copy-Item $pkgDir.FullName $stage -Recurse -Force
 
@@ -132,6 +133,11 @@ if ($LASTEXITCODE -ne 0) {
 & icacls.exe $root /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Write-Output "$env:COMPUTERNAME : FAIL could not set permissions on $root (icacls exit $LASTEXITCODE)"
+    exit 1
+}
+# Nothing may be in it yet: whoever made a file before the rights were set still owns that file.
+if (Get-ChildItem $root -Force) {
+    Write-Output "$env:COMPUTERNAME : FAIL somebody else put files into $root"
     exit 1
 }
 Copy-Item (Join-Path $here 'reconcile.ps1') (Join-Path $root 'reconcile.ps1') -Force

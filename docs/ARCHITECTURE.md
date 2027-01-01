@@ -2,25 +2,23 @@
 
 ## Repository layout
 
-| Path | Runs on | Purpose |
-| --- | --- | --- |
-| `server/Install-PaperRouteServer.ps1` | server, elevated | The whole server setup, idempotent, has `-DryRun` |
-| `server/Publish-Queues.ps1` | server, task | Writes `queues.json` (shared queue list) into the share |
-| `server/Export-DriverPackage.ps1` | server, elevated | Packages a driver for client-side pre-install |
-| `server/Deploy-Workstations.ps1` | server/admin box, elevated | Authenticated fleet push of the client join; dot-sourceable |
-| `server/Test-PaperRoute.ps1` | server | Read-only health check ("doctor"); dot-sourceable, `-Html` report |
-| `server/Uninstall-PaperRouteServer.ps1` | server, elevated | Removes share, task, optionally account and files |
-| `client/setup.ps1` | client, elevated, once | Policy trust, driver packages, reconcile task |
-| `client/reconcile.ps1` | client, per user, recurring | The sync engine |
-| `client/uninstall.ps1` | client, elevated | Removes everything setup added |
-| `gui/PaperRouteConsole.ps1` | server, elevated | The WPF console; drives the scripts above |
-| `gui/Build-Console.ps1` | dev | ps2exe build + release zip packaging |
-| `tests/PaperRoute.Tests.ps1` | CI/dev | Pester unit tests for the pure functions |
-| `paperroute.config.example.json` | n/a | Config schema; copy to `paperroute.config.json` (gitignored) |
+- `server/Install-PaperRouteServer.ps1` (server, elevated): The whole server setup, idempotent, has `-DryRun`
+- `server/Publish-Queues.ps1` (server, task): Writes `queues.json` (shared queue list) into the share
+- `server/Export-DriverPackage.ps1` (server, elevated): Packages a driver for client-side pre-install
+- `server/Deploy-Workstations.ps1` (server/admin box, elevated): Authenticated fleet push of the client join; dot-sourceable
+- `server/Test-PaperRoute.ps1` (server): Read-only health check ("doctor"); dot-sourceable, `-Html` report
+- `server/Uninstall-PaperRouteServer.ps1` (server, elevated): Removes share, task, optionally account and files
+- `client/setup.ps1` (client, elevated, once): Policy trust, driver packages, reconcile task
+- `client/reconcile.ps1` (client, per user, recurring): The sync engine
+- `client/uninstall.ps1` (client, elevated): Removes everything setup added
+- `gui/PaperRouteConsole.ps1` (server, elevated): The WPF console; drives the scripts above
+- `gui/Build-Console.ps1` (dev): ps2exe build + release zip packaging
+- `tests/PaperRoute.Tests.ps1` (CI/dev): Pester unit tests for the pure functions
+- `paperroute.config.example.json`: Config schema; copy to `paperroute.config.json` (gitignored)
 
 The three `client/` scripts never run from the repo: the installer stages
-them into the share, and the join command copies them from there to a temp
-folder on each workstation.
+them into the share, and the join command copies them from there to a folder
+under Program Files on each workstation, and deletes it when setup is done.
 
 **Console over scripts.** `gui/PaperRouteConsole.ps1` gathers read-only status
 in process (fast `Get-*` probes) but shells the heavy actions out to the

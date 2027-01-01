@@ -1,7 +1,16 @@
 # Changelog
 
-## Not released yet
+## 1.1.4 (2027-01-01)
 
+- **Security: setup no longer goes through the temp folder.** The join command
+  and the driver packages used it, and as SYSTEM that's a folder where every
+  user of the PC can create files. Somebody signed in there could have swapped a
+  script before it ran. Both go through Program Files now. Run the server
+  installer once after the update: it writes the new join command. If your RMM
+  has the old one saved, replace it there. PCs that are connected already don't
+  need anything.
+- Setup stops if somebody else puts a file into `C:\ProgramData\PaperRoute`
+  while it's being made.
 - Console: the words on the buttons have room on both sides again, long
   explanations wrap instead of running out of the window, the tables line up
   with their headings, and the scroll bars are dark like the rest.
