@@ -2,14 +2,12 @@
 
 ## Where the evidence lives
 
-| What | Where |
-| --- | --- |
-| Client reconcile log | `%LOCALAPPDATA%\PaperRoute\last.log` (per user, overwritten each run) |
-| Client install | `C:\ProgramData\PaperRoute\` (config, reconcile.ps1, launch.vbs, uninstall.ps1) |
-| Client task | Task Scheduler, `PaperRoute Reconcile` |
-| Server task | Task Scheduler, `PaperRoute Publish Queues` |
-| Queue manifest | `<stagingPath>\queues.json` on the server |
-| Join command | `<stagingPath>\JOIN-COMMAND.txt` on the server |
+- Client reconcile log: `%LOCALAPPDATA%\PaperRoute\last.log` (per user, overwritten each run)
+- Client install: `C:\ProgramData\PaperRoute\` (config, reconcile.ps1, launch.vbs, uninstall.ps1)
+- Client task: Task Scheduler, `PaperRoute Reconcile`
+- Server task: Task Scheduler, `PaperRoute Publish Queues`
+- Queue manifest: `<stagingPath>\queues.json` on the server
+- Join command: `<stagingPath>\JOIN-COMMAND.txt` on the server
 
 First move on any client problem: run the task by hand and read the log.
 
