@@ -5,6 +5,9 @@
 - Console: the words on the buttons have room on both sides again, long
   explanations wrap instead of running out of the window, the tables line up
   with their headings, and the scroll bars are dark like the rest.
+- Console: nothing gets cut off in a small window anymore. The **Discover** and
+  **Generate** buttons stay whole, the dashboard scrolls, and the table of
+  deployments keeps room for its rows.
 
 ## 1.1.3 (2026-07-17)
 

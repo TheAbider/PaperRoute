@@ -8,7 +8,10 @@ The server publishes its list of printers to a share every 30 minutes. Each PC r
 
 You can do everything from scripts, or from a console that runs the same scripts:
 
-![The PaperRoute console, showing the state of the print server](docs/images/console-dashboard.png)
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/images/console-dashboard-phone.png">
+  <img alt="The PaperRoute console, showing the state of the print server" src="docs/images/console-dashboard.png">
+</picture>
 
 ## Setup
 

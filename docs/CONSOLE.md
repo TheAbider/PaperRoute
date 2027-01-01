@@ -3,7 +3,10 @@
 A window for everything PaperRoute does. It runs the same scripts as the command
 line, so anything you can click, you can also script.
 
-![PaperRoute Console - Dashboard](images/console-dashboard.png)
+<picture>
+  <source media="(max-width: 600px)" srcset="images/console-dashboard-phone.png">
+  <img alt="The dashboard: the server, its share, firewall, and tasks, and buttons for the common jobs" src="images/console-dashboard.png">
+</picture>
 
 ## Getting it
 
@@ -40,7 +43,10 @@ freshness, static IP, join command) and shows each as a color-coded OK / WARN /
 FAIL row with a plain-language reason and an overall banner. **Save HTML report**
 writes and opens a shareable report.
 
-![PaperRoute Console - Health check](images/console-health.png)
+<picture>
+  <source media="(max-width: 600px)" srcset="images/console-health-phone.png">
+  <img alt="The health check: one row per check, each marked OK or WARN, with the reason below it" src="images/console-health.png">
+</picture>
 
 **Setup**: install or repair the server from your current settings. **Preview
 (dry run)** shows every change it would make without making any. **Install /

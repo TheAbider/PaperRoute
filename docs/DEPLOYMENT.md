@@ -39,7 +39,10 @@ take it.
 
 ## Option A: the console (point and click)
 
-![PaperRoute Console - Deploy tab](images/console-deploy.png)
+<picture>
+  <source media="(max-width: 600px)" srcset="images/console-deploy-phone.png">
+  <img alt="The page for deploying: a subnet to search, the list of targets, a sign-in, and the result for each PC" src="images/console-deploy.png">
+</picture>
 
 1. On the print server, run **PaperRouteConsole.exe** (it asks for admin once)
    or launch `gui\PaperRouteConsole.ps1` from an elevated PowerShell.

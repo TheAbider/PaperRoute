@@ -605,6 +605,7 @@ $xaml = @'
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Margin" Value="0,10,0,3"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 
     <Style x:Key="ScrollThumb" TargetType="Thumb">
@@ -801,85 +802,87 @@ $xaml = @'
     <Grid Grid.Column="1" Margin="28,24,28,24">
 
       <!-- Dashboard -->
-      <Grid x:Name="PanelDashboard">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Grid Grid.Row="0" Margin="0,0,0,20">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="0">
-            <TextBlock Style="{StaticResource H1}" Text="Dashboard"/>
-            <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Live state of this print server."/>
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border x:Name="HeaderStatusPill" CornerRadius="20" Background="{StaticResource AccentSoft}" Padding="12,6,14,6" Margin="0,0,12,0" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="HeaderStatusDot" Width="8" Height="8" Fill="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="HeaderStatusText" Text="checking..." FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <ScrollViewer x:Name="PanelDashboard" VerticalScrollBarVisibility="Auto">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Grid.Row="0" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock Style="{StaticResource H1}" Text="Dashboard"/>
+              <TextBlock Foreground="{StaticResource Muted}" FontSize="13" Text="Live state of this print server."/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Border x:Name="HeaderStatusPill" CornerRadius="20" Background="{StaticResource AccentSoft}" Padding="12,6,14,6" Margin="0,0,12,0" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse x:Name="HeaderStatusDot" Width="8" Height="8" Fill="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="HeaderStatusText" Text="checking..." FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="BtnRefresh" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Refresh" VerticalAlignment="Center"/></StackPanel></Button>
+            </StackPanel>
+          </Grid>
+
+          <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,-14,0">
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource SectionLabel}" Text="SERVER"/>
+                <TextBlock x:Name="ValServer" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ValServerIp" Text="" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0"/>
               </StackPanel>
             </Border>
-            <Button x:Name="BtnRefresh" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Refresh" VerticalAlignment="Center"/></StackPanel></Button>
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PACKAGE SHARE"/><Ellipse DockPanel.Dock="Right" x:Name="DotShare" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock x:Name="ValShare" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="SHARE ACCOUNT"/><Ellipse DockPanel.Dock="Right" x:Name="DotAccount" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock x:Name="ValAccount" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="FIREWALL"/><Ellipse DockPanel.Dock="Right" x:Name="DotFirewall" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock x:Name="ValFirewall" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PUBLISH TASK"/><Ellipse DockPanel.Dock="Right" x:Name="DotTask" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock x:Name="ValTask" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource SectionLabel}" Text="SHARED QUEUES"/>
+                <TextBlock x:Name="ValQueues" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0"/>
+                <TextBlock x:Name="ValPublished" Text="" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+
+          <TextBlock Grid.Row="2" Style="{StaticResource SectionLabel}" Text="QUICK ACTIONS" Margin="0,6,0,12"/>
+          <StackPanel Grid.Row="3">
+            <UniformGrid Columns="4" Margin="0,0,-14,0">
+              <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+              <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+              <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+              <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
+            </UniformGrid>
+            <Border Style="{StaticResource CardBox}" Padding="18,15,18,16" Margin="0,18,0,0">
+              <StackPanel>
+                <DockPanel LastChildFill="False">
+                  <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="ONE-LINE JOIN COMMAND" VerticalAlignment="Center"/>
+                  <Button DockPanel.Dock="Right" x:Name="BtnCopyJoin" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Copy" VerticalAlignment="Center"/></StackPanel></Button>
+                </DockPanel>
+                <TextBox x:Name="TxtJoinCmd" IsReadOnly="True" Background="#0B0D12" Foreground="#C7D0DC" FontFamily="Consolas" FontSize="11.5" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="10" Margin="0,11,0,0" TextWrapping="Wrap" Height="63" VerticalScrollBarVisibility="Auto" Text="Run Setup to generate the join command."/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Grid>
-
-        <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,-14,0">
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <TextBlock Style="{StaticResource SectionLabel}" Text="SERVER"/>
-              <TextBlock x:Name="ValServer" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="ValServerIp" Text="" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,2,0,0"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PACKAGE SHARE"/><Ellipse DockPanel.Dock="Right" x:Name="DotShare" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
-              <TextBlock x:Name="ValShare" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="SHARE ACCOUNT"/><Ellipse DockPanel.Dock="Right" x:Name="DotAccount" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
-              <TextBlock x:Name="ValAccount" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="FIREWALL"/><Ellipse DockPanel.Dock="Right" x:Name="DotFirewall" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
-              <TextBlock x:Name="ValFirewall" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="PUBLISH TASK"/><Ellipse DockPanel.Dock="Right" x:Name="DotTask" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center"/></DockPanel>
-              <TextBlock x:Name="ValTask" Text="-" FontSize="16" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Tile}">
-            <StackPanel>
-              <TextBlock Style="{StaticResource SectionLabel}" Text="SHARED QUEUES"/>
-              <TextBlock x:Name="ValQueues" Text="-" FontSize="19" FontWeight="SemiBold" Margin="0,9,0,0"/>
-              <TextBlock x:Name="ValPublished" Text="" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-          </Border>
-        </UniformGrid>
-
-        <TextBlock Grid.Row="2" Style="{StaticResource SectionLabel}" Text="QUICK ACTIONS" Margin="0,6,0,12"/>
-        <StackPanel Grid.Row="3">
-          <UniformGrid Columns="4" Margin="0,0,-14,0">
-            <Button x:Name="BtnGoHealth" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE95E;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Health check" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Verify the whole server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-            <Button x:Name="BtnGoSetup" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Set up / repair" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Install or repair the server" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-            <Button x:Name="BtnQuickPublish" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Publish queues" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the queue list to clients" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-            <Button x:Name="BtnGoDeploy" Style="{StaticResource ActionCard}"><StackPanel><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}"/><TextBlock Text="Deploy to fleet" FontWeight="SemiBold" Margin="0,11,0,3"/><TextBlock Text="Push the client to workstations" Foreground="{StaticResource Muted}" FontSize="12"/></StackPanel></Button>
-          </UniformGrid>
-          <Border Style="{StaticResource CardBox}" Padding="18,15,18,16" Margin="0,18,0,0">
-            <StackPanel>
-              <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionLabel}" Text="ONE-LINE JOIN COMMAND" VerticalAlignment="Center"/>
-                <Button DockPanel.Dock="Right" x:Name="BtnCopyJoin" Style="{StaticResource Ghost}" Margin="0"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="Copy" VerticalAlignment="Center"/></StackPanel></Button>
-              </DockPanel>
-              <TextBox x:Name="TxtJoinCmd" IsReadOnly="True" Background="#0B0D12" Foreground="#C7D0DC" FontFamily="Consolas" FontSize="11.5" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="10" Margin="0,11,0,0" TextWrapping="Wrap" Height="63" VerticalScrollBarVisibility="Auto" Text="Run Setup to generate the join command."/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Grid>
+      </ScrollViewer>
 
       <!-- Health -->
       <Grid x:Name="PanelHealth" Visibility="Collapsed">
@@ -953,10 +956,11 @@ $xaml = @'
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
           <StackPanel Grid.Column="0" Margin="0,0,18,0">
             <TextBlock Style="{StaticResource FieldLabel}" Text="Discover a /24 (e.g. 10.0.0.0/24)"/>
-            <StackPanel Orientation="Horizontal">
-              <TextBox x:Name="TxtSubnet" Style="{StaticResource Field}" Width="200"/>
-              <Button x:Name="BtnDiscover" Style="{StaticResource Ghost}" Content="Discover" Margin="10,0,0,0"/>
-            </StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="200"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBox x:Name="TxtSubnet" Grid.Column="0" Style="{StaticResource Field}"/>
+              <Button x:Name="BtnDiscover" Grid.Column="1" Style="{StaticResource Ghost}" Content="Discover" Margin="10,0,0,0"/>
+            </Grid>
             <TextBlock Style="{StaticResource FieldLabel}" Text="Targets (one host or IP per line - Discover fills this in)"/>
             <TextBox x:Name="TxtTargets" Style="{StaticResource Field}" Height="120" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
           </StackPanel>
@@ -971,7 +975,7 @@ $xaml = @'
           </StackPanel>
         </Grid>
         <Grid Grid.Row="2" Margin="0,12,0,0">
-          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="128"/></Grid.RowDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="0.7*" MaxHeight="128"/></Grid.RowDefinitions>
           <DataGrid Grid.Row="0" x:Name="GridDeploy"/>
           <TextBox Grid.Row="1" x:Name="DeployLog" Style="{StaticResource Log}" Margin="0,12,0,0"/>
         </Grid>
@@ -1010,10 +1014,11 @@ $xaml = @'
               <TextBlock Style="{StaticResource FieldLabel}" Text="Share account"/>
               <TextBox x:Name="SetShareUser" Style="{StaticResource Field}"/>
               <TextBlock Style="{StaticResource FieldLabel}" Text="Share password (low-value by design; blank = generate on install)"/>
-              <StackPanel Orientation="Horizontal">
-                <TextBox x:Name="SetSharePassword" Style="{StaticResource Field}" Width="270"/>
-                <Button x:Name="BtnGenPass" Style="{StaticResource Ghost}" Content="Generate" Margin="10,0,0,0"/>
-              </StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="270"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox x:Name="SetSharePassword" Grid.Column="0" Style="{StaticResource Field}"/>
+                <Button x:Name="BtnGenPass" Grid.Column="1" Style="{StaticResource Ghost}" Content="Generate" Margin="10,0,0,0"/>
+              </Grid>
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock Style="{StaticResource FieldLabel}" Text="Staging path (backs the share)"/>
