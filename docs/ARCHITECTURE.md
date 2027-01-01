@@ -19,8 +19,8 @@
 | `paperroute.config.example.json` | n/a | Config schema; copy to `paperroute.config.json` (gitignored) |
 
 The three `client/` scripts never run from the repo: the installer stages
-them into the share, and the join command copies them from there to a temp
-folder on each workstation.
+them into the share, and the join command copies them from there to a folder
+under Program Files on each workstation, and deletes it when setup is done.
 
 **Console over scripts.** `gui/PaperRouteConsole.ps1` gathers read-only status
 in process (fast `Get-*` probes) but shells the heavy actions out to the

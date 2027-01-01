@@ -52,7 +52,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.1.3'
+$paperRouteVersion = '1.1.4'
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -258,7 +258,7 @@ function Invoke-PRDeployOne {
         try {
             $opt = New-CimSessionOption -Protocol Dcom
             $session = New-CimSession -ComputerName $ComputerName -Credential $Credential -SessionOption $opt -OperationTimeoutSec 20 -ErrorAction Stop
-            $resultFile = 'C:\Windows\Temp\PaperRouteDeploy.result'
+            $resultFile = 'C:\Program Files\PaperRouteDeploy.result'      # where only administrators can write
             $inner = "& { $JoinCommand } *>&1 | Out-File -FilePath '$resultFile' -Encoding ascii -Force"
             $bytes = [System.Text.Encoding]::Unicode.GetBytes($inner)
             $enc = [Convert]::ToBase64String($bytes)
@@ -333,7 +333,7 @@ function Read-PRRemoteResult {
     $drive = 'PRRB' + (Get-Random -Maximum 99999)
     try {
         New-PSDrive -Name $drive -PSProvider FileSystem -Root "\\$ComputerName\C$" -Credential $Credential -ErrorAction Stop | Out-Null
-        $path = "${drive}:\Windows\Temp\PaperRouteDeploy.result"
+        $path = "${drive}:\Program Files\PaperRouteDeploy.result"
         if (Test-Path $path) {
             $line = (Get-Content $path -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 1)
             Remove-Item $path -Force -ErrorAction SilentlyContinue

@@ -123,10 +123,14 @@ PDQ Deploy, PsExec, or a login script. What that means for security:
   machine ends up with what a manual join produces: the Point and Print policy,
   the reconcile task, and the files under `C:\ProgramData\PaperRoute`, all
   removed by `client\uninstall.ps1`. One caveat on the WMI fallback path: it
-  writes the join's output to `C:\Windows\Temp\PaperRouteDeploy.result` and
+  writes the join's output to `C:\Program Files\PaperRouteDeploy.result` and
   reads it back over the admin share; if that read-back cannot run (C$
-  unreachable), that one-line status file (no secrets) is left behind in the
-  machine's temp folder.
+  unreachable), that one-line status file (no secrets) is left behind.
+- **Setup runs from a folder that only administrators can write to.** The join
+  command copies the scripts to `C:\Program Files\PaperRouteSetup`, and driver
+  packages go through Program Files, too. Before 1.1.4 that was the temp folder.
+  For SYSTEM, which is what an RMM runs as, everybody may create files there, so
+  somebody signed in to that PC could have swapped a script before it ran.
 
 ## Self-update (the console)
 

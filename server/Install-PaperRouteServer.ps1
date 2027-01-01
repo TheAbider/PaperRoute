@@ -26,7 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$paperRouteVersion = '1.1.3'
+$paperRouteVersion = '1.1.4'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
 function Get-ConfigValue {
@@ -269,8 +269,10 @@ if ($sharedQueues.Count -eq 0) {
 }
 
 # ------------------------------------------------------- join command ------
+# The files go through Program Files, because this often runs as SYSTEM. Everybody may create files in
+# the temp folder of SYSTEM, so somebody signed in to that PC could swap setup.ps1 before it runs.
 $joinTemplate = @'
-$s='\\__IP__\__SHARE__'; $t=Join-Path $env:TEMP 'PaperRouteSetup'; net use $s /user:__SERVER__\__USER__ '__PASSWORD__' 2>&1 | Out-Null; if (Test-Path "$s\client\setup.ps1") { Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue; New-Item $t -ItemType Directory -Force | Out-Null; Copy-Item "$s\client\*" $t -Force; net use $s /delete 2>&1 | Out-Null; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$t\setup.ps1"; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue } else { net use $s /delete 2>&1 | Out-Null; Write-Output "$env:COMPUTERNAME : FAIL cannot reach package share" }
+$s='\\__IP__\__SHARE__'; $t="$env:ProgramFiles\PaperRouteSetup"; net use $s /user:__SERVER__\__USER__ '__PASSWORD__' 2>&1 | Out-Null; if (Test-Path "$s\client\setup.ps1") { Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue; New-Item $t -ItemType Directory -Force | Out-Null; Copy-Item "$s\client\*" $t -Force; net use $s /delete 2>&1 | Out-Null; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$t\setup.ps1"; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue } else { net use $s /delete 2>&1 | Out-Null; Write-Output "$env:COMPUTERNAME : FAIL cannot reach package share" }
 '@
 $joinPassword = $password -replace "'", "''"
 if ($DryRun -and $passwordSource -eq 'generated') { $joinPassword = 'PASSWORD-GENERATED-AT-INSTALL' }
